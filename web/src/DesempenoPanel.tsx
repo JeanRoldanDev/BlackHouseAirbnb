@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 type Vista = "mensual" | "anual";
@@ -155,6 +155,7 @@ export function DesempenoPanel() {
   const [vistaOpen, setVistaOpen] = useState(false);
   const [selectedKey, setSelectedKey] = useState("dic");
   const [tip, setTip] = useState<TipState | null>(null);
+  const chartPlotRef = useRef<HTMLDivElement | null>(null);
 
   const series = vista === "mensual" ? MONTHLY : YEARLY;
   const maxValue = useMemo(
@@ -167,9 +168,24 @@ export function DesempenoPanel() {
   const selected =
     series.find((p) => p.key === selectedKey) ?? series[series.length - 1]!;
 
-  function moveTip(point: PeriodPoint, clientX: number, clientY: number) {
-    /* Follow cursor in real time (offset so tip doesn't cover pointer) */
-    setTip({ point, x: clientX + 14, y: clientY + 16 });
+  /** Tip ORIGINATES at chart plot bottom-center, then follows mouse.
+   *  tip.x/y = viewport anchor at tip bottom-center (CSS translate -50%/-100%). */
+  function tipAtChartBottomCenter(point: PeriodPoint) {
+    const plot = chartPlotRef.current;
+    if (!plot) {
+      setTip({ point, x: 0, y: 0 });
+      return;
+    }
+    const r = plot.getBoundingClientRect();
+    setTip({
+      point,
+      x: r.left + r.width / 2,
+      y: r.bottom - 8,
+    });
+  }
+
+  function followTip(point: PeriodPoint, clientX: number, clientY: number) {
+    setTip({ point, x: clientX, y: clientY - 12 });
   }
 
   return (
@@ -292,7 +308,7 @@ export function DesempenoPanel() {
           role="img"
           aria-label="Gráfico de ingresos Pagado y Próximos"
         >
-          <div className="income-chart-plot">
+          <div className="income-chart-plot" ref={chartPlotRef}>
             <div
               className={`income-bars-wrap${vista === "anual" ? " is-anual" : ""}`}
             >
@@ -304,10 +320,7 @@ export function DesempenoPanel() {
               <div
                 className="income-bars"
                 style={{
-                  gridTemplateColumns:
-                    vista === "anual"
-                      ? `repeat(${series.length}, var(--income-anual-col-width))`
-                      : `repeat(${series.length}, var(--income-mensual-col-width))`,
+                  gridTemplateColumns: `repeat(${series.length}, var(--income-col-width))`,
                 }}
               >
                 {series.map((point) => {
@@ -320,17 +333,12 @@ export function DesempenoPanel() {
                       type="button"
                       className={`income-bar-col${active ? " is-active" : ""}`}
                       onClick={() => setSelectedKey(point.key)}
-                      onMouseEnter={(e) =>
-                        moveTip(point, e.clientX, e.clientY)
-                      }
+                      onMouseEnter={() => tipAtChartBottomCenter(point)}
                       onMouseMove={(e) =>
-                        moveTip(point, e.clientX, e.clientY)
+                        followTip(point, e.clientX, e.clientY)
                       }
                       onMouseLeave={() => setTip(null)}
-                      onFocus={(e) => {
-                        const r = e.currentTarget.getBoundingClientRect();
-                        moveTip(point, r.left + r.width / 2, r.top + 24);
-                      }}
+                      onFocus={() => tipAtChartBottomCenter(point)}
                       onBlur={() => setTip(null)}
                       aria-pressed={active}
                       aria-label={`${point.label}: Pagado ${formatMoneyUsd(point.pagado)}, Próximos ${formatMoneyUsd(point.proximos, true)}, Total ${formatMoneyUsd(periodTotal(point), true)}`}
