@@ -47,6 +47,23 @@ function formatFullUsd(n: number): string {
   }).format(n);
 }
 
+function formatMoneyUsd(n: number, withCode = false): string {
+  const amount = new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(n);
+  return withCode ? `${amount} USD` : amount;
+}
+
+const DECEMBER_SUMMARY = {
+  periodLabel: "diciembre de 2026",
+  pagado: 0,
+  proximos: 653.65,
+  carga: 590,
+} as const;
+
 function yTicks(max: number): number[] {
   const nice = Math.ceil(max / 4) * 4 || 4;
   const step = nice / 4;
@@ -233,6 +250,50 @@ export function DesempenoPanel() {
                 })}
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section
+        className="desempeno-summary-card"
+        aria-labelledby="desempeno-summary-title"
+      >
+        <h2 id="desempeno-summary-title" className="desempeno-summary-period">
+          {DECEMBER_SUMMARY.periodLabel}
+        </h2>
+        <div className="desempeno-summary-metrics">
+          <div className="desempeno-summary-metric">
+            <p className="desempeno-summary-amount">
+              {formatMoneyUsd(DECEMBER_SUMMARY.pagado, true)}
+            </p>
+            <p className="desempeno-summary-label">
+              <span className="desempeno-summary-dot is-solid" aria-hidden />
+              Pagado
+            </p>
+          </div>
+          <div className="desempeno-summary-metric">
+            <p className="desempeno-summary-amount">
+              {formatMoneyUsd(DECEMBER_SUMMARY.proximos)}
+            </p>
+            <p className="desempeno-summary-label">
+              <span className="desempeno-summary-dot is-outline" aria-hidden />
+              Próximos
+            </p>
+          </div>
+          <div className="desempeno-summary-metric">
+            <p className="desempeno-summary-amount">
+              {formatMoneyUsd(
+                DECEMBER_SUMMARY.pagado + DECEMBER_SUMMARY.proximos,
+                true,
+              )}
+            </p>
+            <p className="desempeno-summary-label">Total</p>
+          </div>
+          <div className="desempeno-summary-metric">
+            <p className="desempeno-summary-amount">
+              {formatMoneyUsd(DECEMBER_SUMMARY.carga)}
+            </p>
+            <p className="desempeno-summary-label">Carga</p>
           </div>
         </div>
       </section>
