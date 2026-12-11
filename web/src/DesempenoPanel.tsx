@@ -238,7 +238,7 @@ export function DesempenoPanel() {
               <div
                 className="income-bars"
                 style={{
-                  gridTemplateColumns: `repeat(${series.length}, minmax(0, 1fr))`,
+                  gridTemplateColumns: `repeat(${series.length}, var(--income-bar-col-width))`,
                 }}
               >
                 {series.map((point) => {

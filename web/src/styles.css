@@ -811,9 +811,14 @@ th.num {
 }
 
 .income-bars-wrap {
+  --income-bar-col-width: 3.25rem;
+  --income-bar-width: 2.4rem;
   position: relative;
   min-width: 0;
   background: #fff;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
 }
 
 .income-grid {
@@ -823,10 +828,14 @@ th.num {
   flex-direction: column;
   justify-content: space-between;
   pointer-events: none;
+  /* Stretch grid lines across scrollable bar row width */
+  min-width: 100%;
+  width: max-content;
 }
 
 .income-grid-line {
   border-top: 1px solid #ebebeb;
+  min-width: 100%;
 }
 
 .income-bars {
@@ -835,8 +844,12 @@ th.num {
   display: grid;
   gap: 0.55rem;
   height: 100%;
+  min-height: 248px;
   align-items: end;
   padding: 0 0.15rem;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
 }
 
 .income-bar-col {
@@ -846,18 +859,19 @@ th.num {
   padding: 0;
   margin: 0;
   height: 100%;
+  width: var(--income-bar-col-width);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
   gap: 0.65rem;
   cursor: pointer;
-  min-width: 0;
+  flex-shrink: 0;
 }
 
 .income-bar-track {
   flex: 1;
-  width: 100%;
+  width: var(--income-bar-width);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -871,12 +885,12 @@ th.num {
   overflow: hidden;
 }
 
-/* Filled bars: thick, rounded top only; fill via SVG linearGradient stops */
+/* Filled bars: fixed px width; rounded top only; SVG gradient fill */
 .income-bar {
   display: block;
-  width: 78%;
-  max-width: 3.1rem;
-  min-width: 1.6rem;
+  width: var(--income-bar-width);
+  min-width: var(--income-bar-width);
+  max-width: var(--income-bar-width);
   box-sizing: border-box;
   border: 0;
   border-radius: 0.85rem 0.85rem 0 0;
@@ -992,8 +1006,14 @@ th.num {
     min-height: 230px;
   }
 
+  .income-bars-wrap {
+    --income-bar-col-width: 2.75rem;
+    --income-bar-width: 1.85rem;
+  }
+
   .income-bars {
-    gap: 0.28rem;
+    gap: 0.35rem;
+    min-height: 198px;
   }
 
   .income-x {
@@ -1002,9 +1022,6 @@ th.num {
   }
 
   .income-bar {
-    width: 72%;
-    min-width: 0.9rem;
-    max-width: 2rem;
     border-radius: 0.55rem 0.55rem 0 0;
   }
 }
