@@ -8,7 +8,7 @@ const items: { id: IngresosNav; label: string }[] = [
   { id: "desempeno", label: "Desempeño" },
   { id: "proximos", label: "Próximos" },
   { id: "pagado", label: "Cargas" },
-  { id: "informes", label: "Informes" },
+  { id: "informes", label: "Pagado" },
 ];
 
 type Props = {

@@ -114,7 +114,7 @@ export default function App() {
         ) : nav === "informes" ? (
           <div className="pagado">
             <header className="page-head">
-              <h1>Informes</h1>
+              <h1>Pagado</h1>
               <p>
                 Detalle por reserva con tarifas y total. Datos de ejemplo en el
                 navegador.
@@ -153,7 +153,7 @@ export default function App() {
         ) : (
           <div className="placeholder">
             <h1>Cargas</h1>
-            <p>Disponible más adelante. Por ahora trabaja en Cargas, Próximos, Informes o Desempeño.</p>
+            <p>Disponible más adelante. Por ahora trabaja en Cargas, Próximos, Pagado o Desempeño.</p>
             <button type="button" className="text-btn" onClick={() => setNav("pagado")}>
               Ir a Cargas
             </button>
