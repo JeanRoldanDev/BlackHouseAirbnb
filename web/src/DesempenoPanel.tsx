@@ -131,11 +131,12 @@ const SUMMARY_COLUMNS = [
 
 const Y_AXIS_HEADROOM = 1.14;
 
+/** Exactly 4 Y ticks / grid lines (0 → auto-scaled max). */
 function yTicks(max: number): number[] {
   const padded = Math.max(max, 1) * Y_AXIS_HEADROOM;
   const grain = padded >= 5000 ? 100 : 50;
-  const step = Math.max(grain, Math.ceil(padded / 4 / grain) * grain);
-  return [0, step, step * 2, step * 3, step * 4];
+  const step = Math.max(grain, Math.ceil(padded / 3 / grain) * grain);
+  return [0, step, step * 2, step * 3];
 }
 
 function barHeightPct(value: number, chartMax: number): number {
@@ -166,25 +167,9 @@ export function DesempenoPanel() {
   const selected =
     series.find((p) => p.key === selectedKey) ?? series[series.length - 1]!;
 
-  function showTipFor(point: PeriodPoint, el: HTMLElement) {
-    const track = el.querySelector(".income-bar-track") as HTMLElement | null;
-    const visibleBars = [
-      ...el.querySelectorAll<HTMLElement>(".income-bar:not(.is-empty)"),
-    ];
-    const anchor = track ?? el;
-    const ar = anchor.getBoundingClientRect();
-    /* Tallest visible bar top — not the empty track top */
-    let topY = Number.POSITIVE_INFINITY;
-    for (const bar of visibleBars) {
-      topY = Math.min(topY, bar.getBoundingClientRect().top);
-    }
-    if (!Number.isFinite(topY)) topY = ar.top + 24;
-    /* Center X on the bar group; Y at the crown of the tallest bar */
-    setTip({
-      point,
-      x: ar.left + ar.width / 2,
-      y: topY - 8,
-    });
+  function moveTip(point: PeriodPoint, clientX: number, clientY: number) {
+    /* Follow cursor in real time (offset so tip doesn't cover pointer) */
+    setTip({ point, x: clientX + 14, y: clientY + 16 });
   }
 
   return (
@@ -322,7 +307,7 @@ export function DesempenoPanel() {
                   gridTemplateColumns:
                     vista === "anual"
                       ? `repeat(${series.length}, var(--income-anual-col-width))`
-                      : `repeat(${series.length}, minmax(0, 1fr))`,
+                      : `repeat(${series.length}, var(--income-mensual-col-width))`,
                 }}
               >
                 {series.map((point) => {
@@ -335,9 +320,17 @@ export function DesempenoPanel() {
                       type="button"
                       className={`income-bar-col${active ? " is-active" : ""}`}
                       onClick={() => setSelectedKey(point.key)}
-                      onMouseEnter={(e) => showTipFor(point, e.currentTarget)}
+                      onMouseEnter={(e) =>
+                        moveTip(point, e.clientX, e.clientY)
+                      }
+                      onMouseMove={(e) =>
+                        moveTip(point, e.clientX, e.clientY)
+                      }
                       onMouseLeave={() => setTip(null)}
-                      onFocus={(e) => showTipFor(point, e.currentTarget)}
+                      onFocus={(e) => {
+                        const r = e.currentTarget.getBoundingClientRect();
+                        moveTip(point, r.left + r.width / 2, r.top + 24);
+                      }}
                       onBlur={() => setTip(null)}
                       aria-pressed={active}
                       aria-label={`${point.label}: Pagado ${formatMoneyUsd(point.pagado)}, Próximos ${formatMoneyUsd(point.proximos, true)}, Total ${formatMoneyUsd(periodTotal(point), true)}`}
