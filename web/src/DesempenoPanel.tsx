@@ -10,8 +10,8 @@ type PeriodPoint = {
 };
 
 /**
- * Mensual abr–dic (9): two series per month (Pagado + Próximos).
- * Sparse like pixel-ref; dic matches summary (pagado 0, próximos ~654).
+ * Mensual abr–dic (9): side-by-side Pagado | Próximos (grouped-ref).
+ * nov = tall Pagado; dic = tall Próximos; Y headroom to $1.2K.
  */
 const MONTHLY: PeriodPoint[] = [
   { key: "abr", label: "abr", pagado: 0, proximos: 0 },
@@ -19,11 +19,23 @@ const MONTHLY: PeriodPoint[] = [
   { key: "jun", label: "jun", pagado: 0, proximos: 0 },
   { key: "jul", label: "jul", pagado: 0, proximos: 0 },
   { key: "ago", label: "ago", pagado: 0, proximos: 0 },
-  { key: "sept", label: "sept", pagado: 40, proximos: 49 },
+  { key: "sept", label: "sept", pagado: 89, proximos: 0 },
   { key: "oct", label: "oct", pagado: 0, proximos: 0 },
-  { key: "nov", label: "nov", pagado: 820, proximos: 228 },
-  { key: "dic", label: "dic", pagado: 0, proximos: 654 },
+  { key: "nov", label: "nov", pagado: 1044.96, proximos: 0 },
+  { key: "dic", label: "dic", pagado: 0, proximos: 1044.96 },
 ];
+
+const MONTH_TITLE: Record<string, string> = {
+  abr: "abril de 2026",
+  may: "mayo de 2026",
+  jun: "junio de 2026",
+  jul: "julio de 2026",
+  ago: "agosto de 2026",
+  sept: "septiembre de 2026",
+  oct: "octubre de 2026",
+  nov: "noviembre de 2026",
+  dic: "diciembre de 2026",
+};
 
 /** Vista anual: 12 years × Pagado + Próximos. */
 const YEARLY: PeriodPoint[] = [
@@ -43,6 +55,11 @@ const YEARLY: PeriodPoint[] = [
 
 function periodTotal(p: PeriodPoint): number {
   return p.pagado + p.proximos;
+}
+
+function periodTooltipTitle(point: PeriodPoint, vista: Vista): string {
+  if (vista === "anual") return `año ${point.label}`;
+  return MONTH_TITLE[point.key] ?? point.label;
 }
 
 function formatAxisUsd(n: number): string {
@@ -80,7 +97,6 @@ const DECEMBER_SUMMARY = {
   carga: 590,
 } as const;
 
-/** Single source of truth — order and labels must stay exact. */
 const SUMMARY_COLUMNS = [
   {
     key: "pagado",
@@ -112,10 +128,8 @@ const SUMMARY_COLUMNS = [
   },
 ] as const;
 
-/** Headroom so the tallest bar never sits flush with the top grid line. */
 const Y_AXIS_HEADROOM = 1.14;
 
-/** Snap step up to a clean 50/100 grain so ticks read like $300 / $1.2 K. */
 function yTicks(max: number): number[] {
   const padded = Math.max(max, 1) * Y_AXIS_HEADROOM;
   const grain = padded >= 5000 ? 100 : 50;
@@ -128,18 +142,21 @@ function barHeightPct(value: number, chartMax: number): number {
   return Math.max(2, (value / chartMax) * 100);
 }
 
+type TipState = {
+  point: PeriodPoint;
+  x: number;
+  y: number;
+};
+
 export function DesempenoPanel() {
   const [vista, setVista] = useState<Vista>("mensual");
   const [vistaOpen, setVistaOpen] = useState(false);
   const [selectedKey, setSelectedKey] = useState("dic");
+  const [tip, setTip] = useState<TipState | null>(null);
 
   const series = vista === "mensual" ? MONTHLY : YEARLY;
   const maxValue = useMemo(
-    () =>
-      Math.max(
-        1,
-        ...series.flatMap((p) => [p.pagado, p.proximos]),
-      ),
+    () => Math.max(1, ...series.flatMap((p) => [p.pagado, p.proximos])),
     [series],
   );
   const ticks = useMemo(() => yTicks(maxValue), [maxValue]);
@@ -147,6 +164,15 @@ export function DesempenoPanel() {
 
   const selected =
     series.find((p) => p.key === selectedKey) ?? series[series.length - 1]!;
+
+  function showTipFor(point: PeriodPoint, el: HTMLElement) {
+    const r = el.getBoundingClientRect();
+    setTip({
+      point,
+      x: r.left + r.width / 2,
+      y: r.top + 12,
+    });
+  }
 
   return (
     <div className="desempeno">
@@ -206,6 +232,7 @@ export function DesempenoPanel() {
                         setVista("mensual");
                         setSelectedKey("dic");
                         setVistaOpen(false);
+                        setTip(null);
                       }}
                     >
                       Vista mensual
@@ -220,6 +247,7 @@ export function DesempenoPanel() {
                         setVista("anual");
                         setSelectedKey("2026");
                         setVistaOpen(false);
+                        setTip(null);
                       }}
                     >
                       Vista anual
@@ -294,31 +322,25 @@ export function DesempenoPanel() {
                       type="button"
                       className={`income-bar-col${active ? " is-active" : ""}`}
                       onClick={() => setSelectedKey(point.key)}
+                      onMouseEnter={(e) => showTipFor(point, e.currentTarget)}
+                      onMouseLeave={() => setTip(null)}
+                      onFocus={(e) => showTipFor(point, e.currentTarget)}
+                      onBlur={() => setTip(null)}
                       aria-pressed={active}
-                      aria-label={`${point.label}: Pagado ${formatFullUsd(point.pagado)}, Próximos ${formatFullUsd(point.proximos)}`}
+                      aria-label={`${point.label}: Pagado ${formatMoneyUsd(point.pagado)}, Próximos ${formatMoneyUsd(point.proximos, true)}, Total ${formatMoneyUsd(periodTotal(point), true)}`}
                     >
                       <span className="income-bar-track">
-                        {pagadoH > 0 ? (
-                          <span
-                            className={`income-bar is-pagado${active ? " is-selected" : ""}`}
-                            style={{ height: `${pagadoH}%` }}
-                            aria-hidden
-                          />
-                        ) : (
-                          <span className="income-bar is-pagado is-empty" aria-hidden />
-                        )}
-                        {proximosH > 0 ? (
-                          <span
-                            className={`income-bar is-proximos${active ? " is-selected" : ""}`}
-                            style={{ height: `${proximosH}%` }}
-                            aria-hidden
-                          />
-                        ) : (
-                          <span
-                            className="income-bar is-proximos is-empty"
-                            aria-hidden
-                          />
-                        )}
+                        {/* Pagado behind (z-index 1); Próximos in front (z-index 2) */}
+                        <span
+                          className={`income-bar is-pagado${active ? " is-selected" : ""}${pagadoH <= 0 ? " is-empty" : ""}`}
+                          style={pagadoH > 0 ? { height: `${pagadoH}%` } : undefined}
+                          aria-hidden
+                        />
+                        <span
+                          className={`income-bar is-proximos${active ? " is-selected" : ""}${proximosH <= 0 ? " is-empty" : ""}`}
+                          style={proximosH > 0 ? { height: `${proximosH}%` } : undefined}
+                          aria-hidden
+                        />
                       </span>
                       <span className={`income-x${active ? " is-active" : ""}`}>
                         {point.label}
@@ -336,6 +358,43 @@ export function DesempenoPanel() {
           </div>
         </div>
       </section>
+
+      {tip ? (
+        <div
+          className="income-tooltip"
+          role="tooltip"
+          style={{ left: tip.x, top: tip.y }}
+        >
+          <div className="income-tooltip-title">
+            {periodTooltipTitle(tip.point, vista)}
+          </div>
+          <div className="income-tooltip-row">
+            <span className="income-tooltip-label">
+              <span className="desempeno-summary-dot is-solid" aria-hidden />
+              Pagado
+            </span>
+            <span className="income-tooltip-value">
+              {formatMoneyUsd(tip.point.pagado)}
+            </span>
+          </div>
+          <div className="income-tooltip-row">
+            <span className="income-tooltip-label">
+              <span className="desempeno-summary-dot is-outline" aria-hidden />
+              Próximos
+            </span>
+            <span className="income-tooltip-value">
+              {formatMoneyUsd(tip.point.proximos, true)}
+            </span>
+          </div>
+          <div className="income-tooltip-divider" aria-hidden />
+          <div className="income-tooltip-row is-total">
+            <span className="income-tooltip-label">Total (USD)</span>
+            <span className="income-tooltip-value">
+              {formatMoneyUsd(periodTotal(tip.point), true)}
+            </span>
+          </div>
+        </div>
+      ) : null}
 
       <section
         className="desempeno-summary-card"
@@ -359,10 +418,7 @@ export function DesempenoPanel() {
                   <span className="desempeno-summary-dot is-solid" aria-hidden />
                 ) : null}
                 {col.dot === "outline" ? (
-                  <span
-                    className="desempeno-summary-dot is-outline"
-                    aria-hidden
-                  />
+                  <span className="desempeno-summary-dot is-outline" aria-hidden />
                 ) : null}
                 {col.label}
               </p>

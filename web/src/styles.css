@@ -905,6 +905,7 @@ th.num {
   gap: 0.65rem;
   cursor: pointer;
   min-width: 0;
+  position: relative;
 }
 
 .income-bars-wrap.is-anual .income-bar-col {
@@ -912,6 +913,7 @@ th.num {
   flex-shrink: 0;
 }
 
+/* Side-by-side ONLY (never stack): Pagado | Próximos, equal width */
 .income-bar-track {
   flex: 1;
   width: 100%;
@@ -921,6 +923,7 @@ th.num {
   justify-content: center;
   gap: 3px;
   min-height: 0;
+  isolation: isolate;
 }
 
 .income-bars-wrap.is-anual .income-bar-track {
@@ -929,19 +932,20 @@ th.num {
 }
 
 /*
- * Dual bars: Pagado (gradient) + Próximos (outline), rounded tops.
- * Ref ratio 16/117 of bar width.
+ * Equal-width grouped bars. Rounded tops ~16/117 of bar width.
+ * Pagado behind (z-index 1); Próximos in front (z-index 2).
  */
 .income-bar {
   display: block;
   flex: 1 1 0;
-  width: auto;
+  width: 0; /* equal flex siblings */
   max-width: 3.6rem;
   min-width: 0;
   box-sizing: border-box;
   border: 0;
-  border-radius: 8px 8px 0 0;
+  border-radius: 11.3px 11.3px 0 0;
   overflow: hidden;
+  position: relative;
   transition:
     height 0.35s ease,
     box-shadow 0.2s ease,
@@ -955,8 +959,9 @@ th.num {
   pointer-events: none;
 }
 
-/* Pagado: solid magenta → coral gradient */
+/* Pagado: magenta → coral — ALWAYS behind */
 .income-bar.is-pagado {
+  z-index: 1;
   background: linear-gradient(
     to top,
     #b23c99 0%,
@@ -968,8 +973,9 @@ th.num {
   );
 }
 
-/* Próximos: pale fill + magenta outline (matches summary outline dot) */
+/* Próximos: pale + outline — ALWAYS in front */
 .income-bar.is-proximos {
+  z-index: 2;
   background: #f7e7f5;
   box-shadow: inset 0 0 0 1.5px #e11d74;
 }
@@ -979,11 +985,9 @@ th.num {
   width: var(--income-anual-bar-width);
   min-width: var(--income-anual-bar-width);
   max-width: var(--income-anual-bar-width);
-  /* ~27px bar → 27*(16/117)≈3.7px; keep readable round */
-  border-radius: 5px 5px 0 0;
+  border-radius: 7.8px 7.8px 0 0;
 }
 
-/* Selected period: keep series styles, add outer ring on both */
 .income-bar.is-pagado.is-selected {
   box-shadow: 0 0 0 1.5px #e11d74;
 }
@@ -992,6 +996,80 @@ th.num {
   box-shadow:
     inset 0 0 0 1.5px #e11d74,
     0 0 0 1.5px #e11d74;
+}
+
+/* Hover tooltip (fixed; not clipped by chart overflow) */
+.income-tooltip {
+  position: fixed;
+  z-index: 10050;
+  transform: translate(-50%, 0);
+  min-width: 11.5rem;
+  max-width: 16rem;
+  padding: 0.7rem 0.85rem 0.75rem;
+  border-radius: 12px;
+  pointer-events: none;
+  color: #fff;
+  background: linear-gradient(
+    165deg,
+    #4a303c 0%,
+    #2a2228 42%,
+    #1c1c1c 100%
+  );
+  box-shadow:
+    0 16px 40px rgb(0 0 0 / 32%),
+    0 0 0 1px rgb(255 255 255 / 6%);
+  font-size: 0.82rem;
+  line-height: 1.25;
+}
+
+.income-tooltip-title {
+  margin: 0 0 0.55rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: rgb(255 255 255 / 88%);
+}
+
+.income-tooltip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  margin: 0.28rem 0;
+}
+
+.income-tooltip-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: rgb(255 255 255 / 82%);
+  font-weight: 500;
+}
+
+.income-tooltip-value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: #fff;
+  white-space: nowrap;
+}
+
+.income-tooltip-divider {
+  height: 1px;
+  margin: 0.45rem 0 0.35rem;
+  background: rgb(255 255 255 / 14%);
+}
+
+.income-tooltip-row.is-total .income-tooltip-label,
+.income-tooltip-row.is-total .income-tooltip-value {
+  font-weight: 700;
+}
+
+.income-tooltip .desempeno-summary-dot.is-solid {
+  background: #e11d74;
+}
+
+.income-tooltip .desempeno-summary-dot.is-outline {
+  background: transparent;
+  border-color: #f7a0c4;
 }
 
 .income-x {
