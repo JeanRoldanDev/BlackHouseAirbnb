@@ -8,17 +8,20 @@ type MonthPoint = {
   value: number;
 };
 
-/** Mock: last 9 months (abr–dic). sept bajo, nov alto, dic medio (seleccionado). */
+/**
+ * Mock abr–dic (9): pixel-ref proportions on a $1.2K axis —
+ * only sept / nov / dic drawn; others 0 (empty columns).
+ */
 const MONTHLY: MonthPoint[] = [
-  { key: "abr", label: "abr", value: 310 },
-  { key: "may", label: "may", value: 390 },
-  { key: "jun", label: "jun", value: 520 },
-  { key: "jul", label: "jul", value: 680 },
-  { key: "ago", label: "ago", value: 610 },
-  { key: "sept", label: "sept", value: 70 },
-  { key: "oct", label: "oct", value: 480 },
-  { key: "nov", label: "nov", value: 1320 },
-  { key: "dic", label: "dic", value: 590 },
+  { key: "abr", label: "abr", value: 0 },
+  { key: "may", label: "may", value: 0 },
+  { key: "jun", label: "jun", value: 0 },
+  { key: "jul", label: "jul", value: 0 },
+  { key: "ago", label: "ago", value: 0 },
+  { key: "sept", label: "sept", value: 89 },
+  { key: "oct", label: "oct", value: 0 },
+  { key: "nov", label: "nov", value: 1048 },
+  { key: "dic", label: "dic", value: 656 },
 ];
 
 /** Vista anual: 12 years of mock ingresos. */
@@ -36,39 +39,6 @@ const YEARLY: MonthPoint[] = [
   { key: "2025", label: "2025", value: 9100 },
   { key: "2026", label: "2026", value: 5410 },
 ];
-
-/** Exact vertical stops sampled from reference (offset 0 = bottom). */
-const FILL_GRADIENT_ID = "desempenoIncomeFill";
-
-/**
- * Ref PNG: filled bar ~117px wide, top corner radius ~16px.
- * Scale in SVG viewBox units so live CSS width always keeps ratio 16/117.
- */
-const BAR_VIEW_W = 40;
-const BAR_VIEW_H = 100;
-const BAR_TOP_RADIUS_RATIO = 16 / 117;
-const BAR_TOP_RADIUS_VB = BAR_VIEW_W * BAR_TOP_RADIUS_RATIO;
-
-/** Rounded-top, flat-bottom bar path in viewBox coords (CSS border-radius does not clip SVG rect fills). */
-function barTopRoundedPath(
-  w = BAR_VIEW_W,
-  h = BAR_VIEW_H,
-  r = BAR_TOP_RADIUS_VB,
-): string {
-  const rr = Math.min(r, w / 2, h);
-  return [
-    `M ${rr} 0`,
-    `H ${w - rr}`,
-    `A ${rr} ${rr} 0 0 1 ${w} ${rr}`,
-    `V ${h}`,
-    `H 0`,
-    `V ${rr}`,
-    `A ${rr} ${rr} 0 0 1 ${rr} 0`,
-    "Z",
-  ].join(" ");
-}
-
-const BAR_ROUNDED_TOP_PATH = barTopRoundedPath();
 
 function formatAxisUsd(n: number): string {
   if (n >= 1000) {
@@ -137,10 +107,15 @@ const SUMMARY_COLUMNS = [
   },
 ] as const;
 
+/** Headroom so the tallest bar never sits flush with the top grid line. */
+const Y_AXIS_HEADROOM = 1.14;
+
+/** Snap step up to a clean 50/100 grain so ticks read like $300 / $1.2 K. */
 function yTicks(max: number): number[] {
-  const nice = Math.ceil(max / 4) * 4 || 4;
-  const step = nice / 4;
-  return [0, step, step * 2, step * 3, nice];
+  const padded = Math.max(max, 1) * Y_AXIS_HEADROOM;
+  const grain = padded >= 5000 ? 100 : 50;
+  const step = Math.max(grain, Math.ceil(padded / 4 / grain) * grain);
+  return [0, step, step * 2, step * 3, step * 4];
 }
 
 export function DesempenoPanel() {
@@ -160,25 +135,6 @@ export function DesempenoPanel() {
 
   return (
     <div className="desempeno">
-      <svg width={0} height={0} aria-hidden className="desempeno-gradient-defs">
-        <defs>
-          <linearGradient
-            id={FILL_GRADIENT_ID}
-            x1="0"
-            y1="1"
-            x2="0"
-            y2="0"
-          >
-            <stop offset="0" stopColor="#b23c99" />
-            <stop offset="0.25" stopColor="#c1388d" />
-            <stop offset="0.45" stopColor="#ce397f" />
-            <stop offset="0.65" stopColor="#d83d70" />
-            <stop offset="0.85" stopColor="#e04661" />
-            <stop offset="1" stopColor="#e24d5b" />
-          </linearGradient>
-        </defs>
-      </svg>
-
       <header className="desempeno-top">
         <h1>Desempeño</h1>
         <div className="desempeno-icon-row" aria-hidden>
@@ -211,50 +167,73 @@ export function DesempenoPanel() {
 
       <section className="desempeno-card" aria-labelledby="resumen-title">
         <div className="desempeno-card-head">
-          <h2 id="resumen-title">Resumen</h2>
-          <div className="vista-wrap">
-            <button
-              type="button"
-              className="vista-trigger"
-              aria-haspopup="listbox"
-              aria-expanded={vistaOpen}
-              onClick={() => setVistaOpen((v) => !v)}
-            >
-              {vista === "mensual" ? "Vista mensual" : "Vista anual"}
-              <span aria-hidden>▾</span>
+          <div className="desempeno-card-head-left">
+            <h2 id="resumen-title">Resumen</h2>
+            <div className="vista-wrap">
+              <button
+                type="button"
+                className="vista-trigger"
+                aria-haspopup="listbox"
+                aria-expanded={vistaOpen}
+                onClick={() => setVistaOpen((v) => !v)}
+              >
+                {vista === "mensual" ? "Vista mensual" : "Vista anual"}
+                <span aria-hidden>▾</span>
+              </button>
+              {vistaOpen ? (
+                <ul className="vista-menu" role="listbox" aria-label="Vista">
+                  <li>
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={vista === "mensual"}
+                      onClick={() => {
+                        setVista("mensual");
+                        setSelectedKey("dic");
+                        setVistaOpen(false);
+                      }}
+                    >
+                      Vista mensual
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={vista === "anual"}
+                      onClick={() => {
+                        setVista("anual");
+                        setSelectedKey("2026");
+                        setVistaOpen(false);
+                      }}
+                    >
+                      Vista anual
+                    </button>
+                  </li>
+                </ul>
+              ) : null}
+            </div>
+          </div>
+          <div className="desempeno-card-tools" aria-hidden>
+            <button type="button" className="desempeno-icon-btn" tabIndex={-1}>
+              <svg viewBox="0 0 24 24" width="18" height="18">
+                <rect x="4" y="4" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                <rect x="13" y="4" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                <rect x="4" y="13" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                <rect x="13" y="13" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+              </svg>
             </button>
-            {vistaOpen ? (
-              <ul className="vista-menu" role="listbox" aria-label="Vista">
-                <li>
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={vista === "mensual"}
-                    onClick={() => {
-                      setVista("mensual");
-                      setSelectedKey("dic");
-                      setVistaOpen(false);
-                    }}
-                  >
-                    Vista mensual
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={vista === "anual"}
-                    onClick={() => {
-                      setVista("anual");
-                      setSelectedKey("2026");
-                      setVistaOpen(false);
-                    }}
-                  >
-                    Vista anual
-                  </button>
-                </li>
-              </ul>
-            ) : null}
+            <button type="button" className="desempeno-icon-btn" tabIndex={-1}>
+              <svg viewBox="0 0 24 24" width="18" height="18">
+                <path
+                  d="M4 8h11M15 8a2.2 2.2 0 1 0 4.4 0A2.2 2.2 0 0 0 15 8M4 16h7M11 16a2.2 2.2 0 1 0 4.4 0A2.2 2.2 0 0 0 11 16M20 16h-4.6"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </button>
           </div>
         </div>
 
@@ -283,8 +262,11 @@ export function DesempenoPanel() {
                 }}
               >
                 {series.map((point) => {
-                  const height = Math.max(2, (point.value / chartMax) * 100);
                   const active = point.key === selected.key;
+                  const heightPct =
+                    point.value <= 0
+                      ? 0
+                      : Math.max(2, (point.value / chartMax) * 100);
                   return (
                     <button
                       key={point.key}
@@ -295,22 +277,13 @@ export function DesempenoPanel() {
                       aria-label={`${point.label}: ${formatFullUsd(point.value)}`}
                     >
                       <span className="income-bar-track">
-                        <svg
-                          className={`income-bar${active ? " is-selected" : ""}`}
-                          viewBox={`0 0 ${BAR_VIEW_W} ${BAR_VIEW_H}`}
-                          preserveAspectRatio="none"
-                          style={{ height: `${height}%` }}
-                          aria-hidden
-                        >
-                          <path
-                            d={BAR_ROUNDED_TOP_PATH}
-                            fill={
-                              active
-                                ? "#ffd6e5"
-                                : `url(#${FILL_GRADIENT_ID})`
-                            }
+                        {heightPct > 0 ? (
+                          <span
+                            className={`income-bar${active ? " is-selected" : ""}`}
+                            style={{ height: `${heightPct}%` }}
+                            aria-hidden
                           />
-                        </svg>
+                        ) : null}
                       </span>
                       <span className={`income-x${active ? " is-active" : ""}`}>
                         {point.label}

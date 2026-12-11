@@ -695,10 +695,19 @@ th.num {
 
 .desempeno-card-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
-  margin-bottom: 0.85rem;
+  margin-bottom: 0.35rem;
+}
+
+/* Pixel-ref: Resumen + Vista stacked top-left */
+.desempeno-card-head-left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  min-width: 0;
 }
 
 .desempeno-card-head h2 {
@@ -706,6 +715,13 @@ th.num {
   font-size: 1.35rem;
   font-weight: 700;
   letter-spacing: -0.02em;
+}
+
+.desempeno-card-tools {
+  display: flex;
+  gap: 0.55rem;
+  flex-shrink: 0;
+  padding-top: 0.1rem;
 }
 
 .vista-wrap {
@@ -734,7 +750,8 @@ th.num {
 
 .vista-menu {
   position: absolute;
-  right: 0;
+  left: 0;
+  right: auto;
   top: calc(100% + 0.35rem);
   z-index: 20;
   margin: 0;
@@ -796,7 +813,8 @@ th.num {
   /* Bars left, Y-axis USD labels on the RIGHT (match ref) */
   grid-template-columns: 1fr 4.5rem;
   gap: 0.45rem;
-  min-height: 280px;
+  /* Taller plot so max bar + rounded top + selected ring have headroom */
+  min-height: 340px;
   background: #fff;
 }
 
@@ -849,7 +867,8 @@ th.num {
   position: relative;
   z-index: 1;
   display: grid;
-  gap: 0.4rem;
+  /* Pixel-ref: thick bars, tight gutters (~6px between nov/dic) */
+  gap: 0.35rem;
   height: 100%;
   align-items: end;
   padding: 0 0.15rem;
@@ -858,7 +877,7 @@ th.num {
 .income-bars-wrap.is-anual .income-bars {
   width: max-content;
   min-width: 100%;
-  min-height: 248px;
+  min-height: 308px;
 }
 
 .income-bar-col {
@@ -895,43 +914,47 @@ th.num {
   width: var(--income-anual-bar-width);
 }
 
-.desempeno-gradient-defs {
-  position: absolute;
-  width: 0;
-  height: 0;
-  overflow: hidden;
-}
-
 /*
- * Bar shape radius is in the SVG path (16/117 of width from ref PNG).
- * CSS border-radius on <svg>/<rect> does not reliably clip the fill — that was
- * why Jean saw square tops on localhost despite radius in CSS.
+ * HTML bars (not SVG): px border-radius stays circular under stretch.
+ * Ref PNG: ~117px bar → 16px top radius (ratio 16/117).
  */
 .income-bar {
   display: block;
-  width: 92%;
-  max-width: 4.5rem;
-  min-width: 2.4rem;
+  width: 100%;
+  max-width: 7.35rem;
+  min-width: 3rem;
   box-sizing: border-box;
   border: 0;
-  border-radius: 0;
-  overflow: visible;
-  background: transparent;
+  /* ~83px mensual column → 83*(16/117)≈11.3px (ref ratio) */
+  border-radius: 11.3px 11.3px 0 0;
+  overflow: hidden;
+  background: linear-gradient(
+    to top,
+    #b23c99 0%,
+    #c1388d 25%,
+    #ce397f 45%,
+    #d83d70 65%,
+    #e04661 85%,
+    #e24d5b 100%
+  );
   transition:
     height 0.35s ease,
-    box-shadow 0.2s ease;
+    box-shadow 0.2s ease,
+    background 0.2s ease;
 }
 
-/* Vista anual: exact 57.14px bar width */
+/* Vista anual: exact 57.14px bar width → radius 57.14*(16/117)≈7.8px */
 .income-bars-wrap.is-anual .income-bar {
   width: var(--income-anual-bar-width);
   min-width: var(--income-anual-bar-width);
   max-width: var(--income-anual-bar-width);
+  border-radius: 7.8px 7.8px 0 0;
 }
 
-/* Selected (dic): light-pink fill + magenta outline */
+/* Selected (dic): pale pink fill + thin magenta outline (pixel-ref) */
 .income-bar.is-selected {
-  box-shadow: 0 0 0 2.5px #e11d74;
+  background: #f7e7f5;
+  box-shadow: 0 0 0 1.5px #e11d74;
 }
 
 .income-x {
@@ -1031,7 +1054,7 @@ th.num {
 
   .income-chart-plot {
     grid-template-columns: 1fr 3.6rem;
-    min-height: 230px;
+    min-height: 280px;
   }
 
   .income-bars {
@@ -1044,9 +1067,9 @@ th.num {
   }
 
   .income-bar {
-    width: 88%;
-    min-width: 1.5rem;
-    max-width: 3.25rem;
+    width: 100%;
+    min-width: 1.75rem;
+    max-width: 4.5rem;
   }
 
   /* Anual fixed width must win over mensual mobile overrides */
