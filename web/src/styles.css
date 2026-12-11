@@ -858,7 +858,7 @@ th.num {
   );
   /* Single-bar months: ~bar width (ref 2x→~61 CSS pitch); dual uses pair */
   --income-col-width: 60px;
-  --income-bar-radius: 16px;
+  --income-bar-radius: 14px;
   overflow: visible;
 }
 
@@ -946,7 +946,7 @@ th.num {
   max-width: var(--income-bar-width);
   box-sizing: border-box;
   border: 0;
-  border-radius: 16px 16px 0 0;
+  border-radius: 14px 14px 0 0;
   overflow: hidden;
   position: relative;
   align-self: flex-end;
