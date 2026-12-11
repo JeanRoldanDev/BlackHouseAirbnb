@@ -5,9 +5,9 @@ export type IngresosNav =
   | "informes";
 
 const items: { id: IngresosNav; label: string }[] = [
+  { id: "desempeno", label: "Desempeño" },
   { id: "proximos", label: "Próximos" },
   { id: "informes", label: "Pagado" },
-  { id: "desempeno", label: "Desempeño" },
   { id: "pagado", label: "Carga" },
 ];
 
