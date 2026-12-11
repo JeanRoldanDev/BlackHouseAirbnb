@@ -1,0 +1,204 @@
+import { useMemo, useState } from "react";
+
+type Vista = "mensual" | "anual";
+
+type MonthPoint = {
+  key: string;
+  label: string;
+  value: number;
+};
+
+/** Mock ingresos mensuales (mar–dic): sept bajo, nov alto, dic medio (seleccionado). */
+const MONTHLY: MonthPoint[] = [
+  { key: "mar", label: "mar", value: 180 },
+  { key: "abr", label: "abr", value: 310 },
+  { key: "may", label: "may", value: 390 },
+  { key: "jun", label: "jun", value: 520 },
+  { key: "jul", label: "jul", value: 680 },
+  { key: "ago", label: "ago", value: 610 },
+  { key: "sept", label: "sept", value: 70 },
+  { key: "oct", label: "oct", value: 480 },
+  { key: "nov", label: "nov", value: 1320 },
+  { key: "dic", label: "dic", value: 590 },
+];
+
+const YEARLY: MonthPoint[] = [
+  { key: "2022", label: "2022", value: 4200 },
+  { key: "2023", label: "2023", value: 6100 },
+  { key: "2024", label: "2024", value: 7800 },
+  { key: "2025", label: "2025", value: 9100 },
+  { key: "2026", label: "2026", value: 5410 },
+];
+
+function formatAxisUsd(n: number): string {
+  if (n >= 1000) return `$${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1)}k`;
+  return `$${n}`;
+}
+
+function formatFullUsd(n: number): string {
+  return new Intl.NumberFormat("es-EC", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(n);
+}
+
+function yTicks(max: number): number[] {
+  const nice = Math.ceil(max / 4) * 4 || 4;
+  const step = nice / 4;
+  return [0, step, step * 2, step * 3, nice];
+}
+
+export function DesempenoPanel() {
+  const [vista, setVista] = useState<Vista>("mensual");
+  const [vistaOpen, setVistaOpen] = useState(false);
+  const [selectedKey, setSelectedKey] = useState("dic");
+
+  const series = vista === "mensual" ? MONTHLY : YEARLY;
+  const maxValue = useMemo(
+    () => Math.max(...series.map((p) => p.value), 1),
+    [series],
+  );
+  const ticks = useMemo(() => yTicks(maxValue), [maxValue]);
+  const chartMax = ticks[ticks.length - 1] ?? maxValue;
+
+  const selected = series.find((p) => p.key === selectedKey) ?? series[series.length - 1]!;
+
+  return (
+    <div className="desempeno">
+      <header className="desempeno-top">
+        <h1>Desempeño</h1>
+        <div className="desempeno-icon-row" aria-hidden>
+          <button type="button" className="desempeno-icon-btn" tabIndex={-1}>
+            <svg viewBox="0 0 24 24" width="18" height="18">
+              <path
+                d="M12 5v10M8 11l4 4 4-4M5 19h14"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+          <button type="button" className="desempeno-icon-btn" tabIndex={-1}>
+            <svg viewBox="0 0 24 24" width="18" height="18">
+              <circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" strokeWidth="1.8" />
+              <path
+                d="M12 9v3.2M12 15.2h.01"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <section className="desempeno-card" aria-labelledby="resumen-title">
+        <div className="desempeno-card-head">
+          <h2 id="resumen-title">Resumen</h2>
+          <div className="vista-wrap">
+            <button
+              type="button"
+              className="vista-trigger"
+              aria-haspopup="listbox"
+              aria-expanded={vistaOpen}
+              onClick={() => setVistaOpen((v) => !v)}
+            >
+              {vista === "mensual" ? "Vista mensual" : "Vista anual"}
+              <span aria-hidden>▾</span>
+            </button>
+            {vistaOpen ? (
+              <ul className="vista-menu" role="listbox" aria-label="Vista">
+                <li>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={vista === "mensual"}
+                    onClick={() => {
+                      setVista("mensual");
+                      setSelectedKey("dic");
+                      setVistaOpen(false);
+                    }}
+                  >
+                    Vista mensual
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={vista === "anual"}
+                    onClick={() => {
+                      setVista("anual");
+                      setSelectedKey("2026");
+                      setVistaOpen(false);
+                    }}
+                  >
+                    Vista anual
+                  </button>
+                </li>
+              </ul>
+            ) : null}
+          </div>
+        </div>
+
+        <p className="desempeno-selected">
+          <span className="desempeno-selected-label">{selected.label}</span>
+          <strong>{formatFullUsd(selected.value)}</strong>
+        </p>
+
+        <div className="income-chart" role="img" aria-label="Gráfico de ingresos">
+          <div className="income-chart-plot">
+            <div className="income-y" aria-hidden>
+              {[...ticks].reverse().map((t) => (
+                <span key={t}>{formatAxisUsd(t)}</span>
+              ))}
+            </div>
+            <div className="income-bars-wrap">
+              <div className="income-grid" aria-hidden>
+                {ticks.map((t) => (
+                  <div key={t} className="income-grid-line" />
+                ))}
+              </div>
+              <div
+                className="income-bars"
+                style={{
+                  gridTemplateColumns: `repeat(${series.length}, minmax(0, 1fr))`,
+                }}
+              >
+                {series.map((point) => {
+                  const height = Math.max(2, (point.value / chartMax) * 100);
+                  const active = point.key === selected.key;
+                  return (
+                    <button
+                      key={point.key}
+                      type="button"
+                      className={`income-bar-col${active ? " is-active" : ""}`}
+                      onClick={() => setSelectedKey(point.key)}
+                      aria-pressed={active}
+                      aria-label={`${point.label}: ${formatFullUsd(point.value)}`}
+                    >
+                      <span className="income-bar-track">
+                        <span
+                          className="income-bar"
+                          style={{ height: `${height}%` }}
+                        />
+                      </span>
+                      <span className={`income-x${active ? " is-active" : ""}`}>
+                        {point.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

@@ -1,0 +1,187 @@
+package db
+
+import (
+	"database/sql"
+	"fmt"
+	"time"
+
+	"github.com/JeanRoldanDev/BlackHouseAirbnb/internal/models"
+
+	_ "modernc.org/sqlite"
+)
+
+// Store wraps the SQLite connection and schema helpers.
+type Store struct {
+	DB *sql.DB
+}
+
+// Open opens (or creates) the SQLite database and ensures tables exist.
+func Open(path string) (*Store, error) {
+	database, err := sql.Open("sqlite", path)
+	if err != nil {
+		return nil, fmt.Errorf("open sqlite: %w", err)
+	}
+	if _, err := database.Exec(`PRAGMA foreign_keys = ON`); err != nil {
+		_ = database.Close()
+		return nil, fmt.Errorf("enable foreign keys: %w", err)
+	}
+	store := &Store{DB: database}
+	if err := store.Migrate(); err != nil {
+		_ = database.Close()
+		return nil, err
+	}
+	return store, nil
+}
+
+// Migrate creates loadups and reservas tables when missing.
+func (s *Store) Migrate() error {
+	const schema = `
+CREATE TABLE IF NOT EXISTS loadups (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	uploaded_at TEXT NOT NULL,
+	file_name TEXT NOT NULL,
+	reservation_count INTEGER NOT NULL,
+	file_total REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS reservas (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	loadup_id INTEGER NOT NULL,
+	start_date TEXT NOT NULL,
+	end_date TEXT NOT NULL,
+	stay_days INTEGER NOT NULL,
+	reservation_number TEXT NOT NULL,
+	amount_paid REAL NOT NULL,
+	FOREIGN KEY (loadup_id) REFERENCES loadups(id)
+);
+`
+	if _, err := s.DB.Exec(schema); err != nil {
+		return fmt.Errorf("migrate schema: %w", err)
+	}
+	return nil
+}
+
+// InsertLoadupWithReservas inserts one loadup and its reservas in a transaction.
+// Reservas are append-only; this package exposes no update or delete for them.
+func (s *Store) InsertLoadupWithReservas(fileName string, rows []models.ParsedReservation) (*models.Loadup, []models.Reserva, error) {
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return nil, nil, fmt.Errorf("begin tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var total float64
+	for _, row := range rows {
+		total += row.AmountPaid
+	}
+	uploadedAt := time.Now().UTC().Format(time.RFC3339)
+
+	res, err := tx.Exec(
+		`INSERT INTO loadups (uploaded_at, file_name, reservation_count, file_total) VALUES (?, ?, ?, ?)`,
+		uploadedAt, fileName, len(rows), total,
+	)
+	if err != nil {
+		return nil, nil, fmt.Errorf("insert loadup: %w", err)
+	}
+	loadupID, err := res.LastInsertId()
+	if err != nil {
+		return nil, nil, fmt.Errorf("loadup id: %w", err)
+	}
+
+	insertReserva, err := tx.Prepare(
+		`INSERT INTO reservas (loadup_id, start_date, end_date, stay_days, reservation_number, amount_paid)
+		 VALUES (?, ?, ?, ?, ?, ?)`,
+	)
+	if err != nil {
+		return nil, nil, fmt.Errorf("prepare reserva insert: %w", err)
+	}
+	defer insertReserva.Close()
+
+	saved := make([]models.Reserva, 0, len(rows))
+	for _, row := range rows {
+		r, err := insertReserva.Exec(
+			loadupID, row.StartDate, row.EndDate, row.StayDays, row.ReservationNumber, row.AmountPaid,
+		)
+		if err != nil {
+			return nil, nil, fmt.Errorf("insert reserva: %w", err)
+		}
+		id, err := r.LastInsertId()
+		if err != nil {
+			return nil, nil, fmt.Errorf("reserva id: %w", err)
+		}
+		saved = append(saved, models.Reserva{
+			ID:                id,
+			LoadupID:          loadupID,
+			StartDate:         row.StartDate,
+			EndDate:           row.EndDate,
+			StayDays:          row.StayDays,
+			ReservationNumber: row.ReservationNumber,
+			AmountPaid:        row.AmountPaid,
+		})
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, nil, fmt.Errorf("commit: %w", err)
+	}
+
+	return &models.Loadup{
+		ID:               loadupID,
+		UploadedAt:       uploadedAt,
+		FileName:         fileName,
+		ReservationCount: len(rows),
+		FileTotal:        total,
+	}, saved, nil
+}
+
+// ListLoadups returns all loadups newest first.
+func (s *Store) ListLoadups() ([]models.Loadup, error) {
+	rows, err := s.DB.Query(
+		`SELECT id, uploaded_at, file_name, reservation_count, file_total
+		 FROM loadups ORDER BY id DESC`,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("list loadups: %w", err)
+	}
+	defer rows.Close()
+
+	var out []models.Loadup
+	for rows.Next() {
+		var item models.Loadup
+		if err := rows.Scan(&item.ID, &item.UploadedAt, &item.FileName, &item.ReservationCount, &item.FileTotal); err != nil {
+			return nil, fmt.Errorf("scan loadup: %w", err)
+		}
+		out = append(out, item)
+	}
+	if out == nil {
+		out = []models.Loadup{}
+	}
+	return out, rows.Err()
+}
+
+// ListReservas returns all reservas newest loadup first, then by id.
+func (s *Store) ListReservas() ([]models.Reserva, error) {
+	rows, err := s.DB.Query(
+		`SELECT id, loadup_id, start_date, end_date, stay_days, reservation_number, amount_paid
+		 FROM reservas ORDER BY loadup_id DESC, id ASC`,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("list reservas: %w", err)
+	}
+	defer rows.Close()
+
+	var out []models.Reserva
+	for rows.Next() {
+		var item models.Reserva
+		if err := rows.Scan(
+			&item.ID, &item.LoadupID, &item.StartDate, &item.EndDate,
+			&item.StayDays, &item.ReservationNumber, &item.AmountPaid,
+		); err != nil {
+			return nil, fmt.Errorf("scan reserva: %w", err)
+		}
+		out = append(out, item)
+	}
+	if out == nil {
+		out = []models.Reserva{}
+	}
+	return out, rows.Err()
+}
