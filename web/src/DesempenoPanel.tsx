@@ -34,8 +34,12 @@ const YEARLY: MonthPoint[] = [
 const FILL_GRADIENT_ID = "desempenoIncomeFill";
 
 function formatAxisUsd(n: number): string {
-  if (n >= 1000) return `$${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1)}k`;
-  return `$${n}`;
+  if (n >= 1000) {
+    const k = n / 1000;
+    const label = Number.isInteger(k) ? `${k}` : k.toFixed(1);
+    return `$${label} K USD`;
+  }
+  return `$${n} USD`;
 }
 
 function formatFullUsd(n: number): string {
@@ -224,14 +228,7 @@ export function DesempenoPanel() {
 
         <div className="income-chart" role="img" aria-label="Gráfico de ingresos">
           <div className="income-chart-plot">
-            <div className="income-y" aria-hidden>
-              {[...ticks].reverse().map((t) => (
-                <span key={t}>{formatAxisUsd(t)}</span>
-              ))}
-            </div>
-            <div
-              className={`income-bars-wrap${vista === "anual" ? " is-anual" : ""}`}
-            >
+            <div className="income-bars-wrap">
               <div className="income-grid" aria-hidden>
                 {ticks.map((t) => (
                   <div key={t} className="income-grid-line" />
@@ -240,10 +237,7 @@ export function DesempenoPanel() {
               <div
                 className="income-bars"
                 style={{
-                  gridTemplateColumns:
-                    vista === "anual"
-                      ? `repeat(${series.length}, var(--income-anual-col-width))`
-                      : `repeat(${series.length}, minmax(0, 1fr))`,
+                  gridTemplateColumns: `repeat(${series.length}, minmax(0, 1fr))`,
                 }}
               >
                 {series.map((point) => {
@@ -286,6 +280,11 @@ export function DesempenoPanel() {
                   );
                 })}
               </div>
+            </div>
+            <div className="income-y" aria-hidden>
+              {[...ticks].reverse().map((t) => (
+                <span key={t}>{formatAxisUsd(t)}</span>
+              ))}
             </div>
           </div>
         </div>
