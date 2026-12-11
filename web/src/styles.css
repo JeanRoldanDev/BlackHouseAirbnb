@@ -864,33 +864,31 @@ th.num {
   min-height: 0;
 }
 
-/* Filled bars: thick, rounded top only, purple → hot-pink */
+.desempeno-gradient-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* Filled bars: thick, rounded top only; fill via SVG linearGradient stops */
 .income-bar {
+  display: block;
   width: 78%;
   max-width: 3.1rem;
   min-width: 1.6rem;
   box-sizing: border-box;
   border: 0;
   border-radius: 0.85rem 0.85rem 0 0;
-  background-image: linear-gradient(
-    180deg,
-    #6b21a8 0%,
-    #a21caf 28%,
-    #e11d74 62%,
-    #ff2d8a 100%
-  );
-  background-color: #ff2d8a;
-  background-repeat: no-repeat;
+  overflow: hidden;
+  background: transparent;
   transition:
     height 0.35s ease,
-    background 0.2s ease,
     box-shadow 0.2s ease;
 }
 
 /* Selected (dic): light-pink fill + magenta outline */
-.income-bar-col.is-active .income-bar {
-  background-image: none;
-  background-color: #ffd6e5;
+.income-bar.is-selected {
   box-shadow: 0 0 0 2.5px #e11d74;
 }
 

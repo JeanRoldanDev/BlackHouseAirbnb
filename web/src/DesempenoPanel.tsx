@@ -30,6 +30,9 @@ const YEARLY: MonthPoint[] = [
   { key: "2026", label: "2026", value: 5410 },
 ];
 
+/** Exact vertical stops sampled from reference (offset 0 = bottom). */
+const FILL_GRADIENT_ID = "desempenoIncomeFill";
+
 function formatAxisUsd(n: number): string {
   if (n >= 1000) return `$${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1)}k`;
   return `$${n}`;
@@ -67,6 +70,25 @@ export function DesempenoPanel() {
 
   return (
     <div className="desempeno">
+      <svg width={0} height={0} aria-hidden className="desempeno-gradient-defs">
+        <defs>
+          <linearGradient
+            id={FILL_GRADIENT_ID}
+            x1="0"
+            y1="1"
+            x2="0"
+            y2="0"
+          >
+            <stop offset="0" stopColor="#b23c99" />
+            <stop offset="0.25" stopColor="#c1388d" />
+            <stop offset="0.45" stopColor="#ce397f" />
+            <stop offset="0.65" stopColor="#d83d70" />
+            <stop offset="0.85" stopColor="#e04661" />
+            <stop offset="1" stopColor="#e24d5b" />
+          </linearGradient>
+        </defs>
+      </svg>
+
       <header className="desempeno-top">
         <h1>Desempeño</h1>
         <div className="desempeno-icon-row" aria-hidden>
@@ -183,10 +205,25 @@ export function DesempenoPanel() {
                       aria-label={`${point.label}: ${formatFullUsd(point.value)}`}
                     >
                       <span className="income-bar-track">
-                        <span
-                          className="income-bar"
+                        <svg
+                          className={`income-bar${active ? " is-selected" : ""}`}
+                          viewBox="0 0 40 100"
+                          preserveAspectRatio="none"
                           style={{ height: `${height}%` }}
-                        />
+                          aria-hidden
+                        >
+                          <rect
+                            x="0"
+                            y="0"
+                            width="40"
+                            height="100"
+                            fill={
+                              active
+                                ? "#ffd6e5"
+                                : `url(#${FILL_GRADIENT_ID})`
+                            }
+                          />
+                        </svg>
                       </span>
                       <span className={`income-x${active ? " is-active" : ""}`}>
                         {point.label}
