@@ -2,43 +2,48 @@ import { useMemo, useState } from "react";
 
 type Vista = "mensual" | "anual";
 
-type MonthPoint = {
+type PeriodPoint = {
   key: string;
   label: string;
-  value: number;
+  pagado: number;
+  proximos: number;
 };
 
 /**
- * Mock abr–dic (9): pixel-ref proportions on a $1.2K axis —
- * only sept / nov / dic drawn; others 0 (empty columns).
+ * Mensual abr–dic (9): two series per month (Pagado + Próximos).
+ * Sparse like pixel-ref; dic matches summary (pagado 0, próximos ~654).
  */
-const MONTHLY: MonthPoint[] = [
-  { key: "abr", label: "abr", value: 0 },
-  { key: "may", label: "may", value: 0 },
-  { key: "jun", label: "jun", value: 0 },
-  { key: "jul", label: "jul", value: 0 },
-  { key: "ago", label: "ago", value: 0 },
-  { key: "sept", label: "sept", value: 89 },
-  { key: "oct", label: "oct", value: 0 },
-  { key: "nov", label: "nov", value: 1048 },
-  { key: "dic", label: "dic", value: 656 },
+const MONTHLY: PeriodPoint[] = [
+  { key: "abr", label: "abr", pagado: 0, proximos: 0 },
+  { key: "may", label: "may", pagado: 0, proximos: 0 },
+  { key: "jun", label: "jun", pagado: 0, proximos: 0 },
+  { key: "jul", label: "jul", pagado: 0, proximos: 0 },
+  { key: "ago", label: "ago", pagado: 0, proximos: 0 },
+  { key: "sept", label: "sept", pagado: 40, proximos: 49 },
+  { key: "oct", label: "oct", pagado: 0, proximos: 0 },
+  { key: "nov", label: "nov", pagado: 820, proximos: 228 },
+  { key: "dic", label: "dic", pagado: 0, proximos: 654 },
 ];
 
-/** Vista anual: 12 years of mock ingresos. */
-const YEARLY: MonthPoint[] = [
-  { key: "2015", label: "2015", value: 2100 },
-  { key: "2016", label: "2016", value: 2800 },
-  { key: "2017", label: "2017", value: 3400 },
-  { key: "2018", label: "2018", value: 3900 },
-  { key: "2019", label: "2019", value: 4500 },
-  { key: "2020", label: "2020", value: 3200 },
-  { key: "2021", label: "2021", value: 5100 },
-  { key: "2022", label: "2022", value: 4200 },
-  { key: "2023", label: "2023", value: 6100 },
-  { key: "2024", label: "2024", value: 7800 },
-  { key: "2025", label: "2025", value: 9100 },
-  { key: "2026", label: "2026", value: 5410 },
+/** Vista anual: 12 years × Pagado + Próximos. */
+const YEARLY: PeriodPoint[] = [
+  { key: "2015", label: "2015", pagado: 1400, proximos: 700 },
+  { key: "2016", label: "2016", pagado: 1900, proximos: 900 },
+  { key: "2017", label: "2017", pagado: 2300, proximos: 1100 },
+  { key: "2018", label: "2018", pagado: 2700, proximos: 1200 },
+  { key: "2019", label: "2019", pagado: 3100, proximos: 1400 },
+  { key: "2020", label: "2020", pagado: 2100, proximos: 1100 },
+  { key: "2021", label: "2021", pagado: 3600, proximos: 1500 },
+  { key: "2022", label: "2022", pagado: 2900, proximos: 1300 },
+  { key: "2023", label: "2023", pagado: 4200, proximos: 1900 },
+  { key: "2024", label: "2024", pagado: 5400, proximos: 2400 },
+  { key: "2025", label: "2025", pagado: 6300, proximos: 2800 },
+  { key: "2026", label: "2026", pagado: 3200, proximos: 2210 },
 ];
+
+function periodTotal(p: PeriodPoint): number {
+  return p.pagado + p.proximos;
+}
 
 function formatAxisUsd(n: number): string {
   if (n >= 1000) {
@@ -118,6 +123,11 @@ function yTicks(max: number): number[] {
   return [0, step, step * 2, step * 3, step * 4];
 }
 
+function barHeightPct(value: number, chartMax: number): number {
+  if (value <= 0) return 0;
+  return Math.max(2, (value / chartMax) * 100);
+}
+
 export function DesempenoPanel() {
   const [vista, setVista] = useState<Vista>("mensual");
   const [vistaOpen, setVistaOpen] = useState(false);
@@ -125,13 +135,18 @@ export function DesempenoPanel() {
 
   const series = vista === "mensual" ? MONTHLY : YEARLY;
   const maxValue = useMemo(
-    () => Math.max(...series.map((p) => p.value), 1),
+    () =>
+      Math.max(
+        1,
+        ...series.flatMap((p) => [p.pagado, p.proximos]),
+      ),
     [series],
   );
   const ticks = useMemo(() => yTicks(maxValue), [maxValue]);
   const chartMax = ticks[ticks.length - 1] ?? maxValue;
 
-  const selected = series.find((p) => p.key === selectedKey) ?? series[series.length - 1]!;
+  const selected =
+    series.find((p) => p.key === selectedKey) ?? series[series.length - 1]!;
 
   return (
     <div className="desempeno">
@@ -239,10 +254,18 @@ export function DesempenoPanel() {
 
         <p className="desempeno-selected">
           <span className="desempeno-selected-label">{selected.label}</span>
-          <strong>{formatFullUsd(selected.value)}</strong>
+          <strong>{formatFullUsd(periodTotal(selected))}</strong>
+          <span className="desempeno-selected-breakdown">
+            Pagado {formatFullUsd(selected.pagado)} · Próximos{" "}
+            {formatFullUsd(selected.proximos)}
+          </span>
         </p>
 
-        <div className="income-chart" role="img" aria-label="Gráfico de ingresos">
+        <div
+          className="income-chart"
+          role="img"
+          aria-label="Gráfico de ingresos Pagado y Próximos"
+        >
           <div className="income-chart-plot">
             <div
               className={`income-bars-wrap${vista === "anual" ? " is-anual" : ""}`}
@@ -263,10 +286,8 @@ export function DesempenoPanel() {
               >
                 {series.map((point) => {
                   const active = point.key === selected.key;
-                  const heightPct =
-                    point.value <= 0
-                      ? 0
-                      : Math.max(2, (point.value / chartMax) * 100);
+                  const pagadoH = barHeightPct(point.pagado, chartMax);
+                  const proximosH = barHeightPct(point.proximos, chartMax);
                   return (
                     <button
                       key={point.key}
@@ -274,16 +295,30 @@ export function DesempenoPanel() {
                       className={`income-bar-col${active ? " is-active" : ""}`}
                       onClick={() => setSelectedKey(point.key)}
                       aria-pressed={active}
-                      aria-label={`${point.label}: ${formatFullUsd(point.value)}`}
+                      aria-label={`${point.label}: Pagado ${formatFullUsd(point.pagado)}, Próximos ${formatFullUsd(point.proximos)}`}
                     >
                       <span className="income-bar-track">
-                        {heightPct > 0 ? (
+                        {pagadoH > 0 ? (
                           <span
-                            className={`income-bar${active ? " is-selected" : ""}`}
-                            style={{ height: `${heightPct}%` }}
+                            className={`income-bar is-pagado${active ? " is-selected" : ""}`}
+                            style={{ height: `${pagadoH}%` }}
                             aria-hidden
                           />
-                        ) : null}
+                        ) : (
+                          <span className="income-bar is-pagado is-empty" aria-hidden />
+                        )}
+                        {proximosH > 0 ? (
+                          <span
+                            className={`income-bar is-proximos${active ? " is-selected" : ""}`}
+                            style={{ height: `${proximosH}%` }}
+                            aria-hidden
+                          />
+                        ) : (
+                          <span
+                            className="income-bar is-proximos is-empty"
+                            aria-hidden
+                          />
+                        )}
                       </span>
                       <span className={`income-x${active ? " is-active" : ""}`}>
                         {point.label}

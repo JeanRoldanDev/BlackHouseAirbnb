@@ -803,6 +803,13 @@ th.num {
   letter-spacing: -0.02em;
 }
 
+.desempeno-selected-breakdown {
+  margin-top: 0.2rem;
+  font-size: 0.82rem;
+  color: #717171;
+  font-weight: 500;
+}
+
 .income-chart {
   margin-top: 0.25rem;
   background: #fff;
@@ -836,10 +843,14 @@ th.num {
   background: #fff;
 }
 
-/* Vista anual ONLY: exact 57.14px bars + horizontal scroll when needed */
+/* Vista anual ONLY: dual-bar pair = 57.14px + horizontal scroll */
 .income-bars-wrap.is-anual {
-  --income-anual-bar-width: 57.14px;
-  --income-anual-col-width: 72px;
+  --income-anual-pair-width: 57.14px;
+  --income-anual-bar-gap: 3px;
+  --income-anual-bar-width: calc(
+    (var(--income-anual-pair-width) - var(--income-anual-bar-gap)) / 2
+  );
+  --income-anual-col-width: 84px;
   overflow-x: auto;
   overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
@@ -905,29 +916,47 @@ th.num {
   flex: 1;
   width: 100%;
   display: flex;
+  flex-direction: row;
   align-items: flex-end;
   justify-content: center;
+  gap: 3px;
   min-height: 0;
 }
 
 .income-bars-wrap.is-anual .income-bar-track {
-  width: var(--income-anual-bar-width);
+  width: var(--income-anual-pair-width);
+  gap: var(--income-anual-bar-gap);
 }
 
 /*
- * HTML bars (not SVG): px border-radius stays circular under stretch.
- * Ref PNG: ~117px bar → 16px top radius (ratio 16/117).
+ * Dual bars: Pagado (gradient) + Próximos (outline), rounded tops.
+ * Ref ratio 16/117 of bar width.
  */
 .income-bar {
   display: block;
-  width: 100%;
-  max-width: 7.35rem;
-  min-width: 3rem;
+  flex: 1 1 0;
+  width: auto;
+  max-width: 3.6rem;
+  min-width: 0;
   box-sizing: border-box;
   border: 0;
-  /* ~83px mensual column → 83*(16/117)≈11.3px (ref ratio) */
-  border-radius: 11.3px 11.3px 0 0;
+  border-radius: 8px 8px 0 0;
   overflow: hidden;
+  transition:
+    height 0.35s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease;
+}
+
+.income-bar.is-empty {
+  height: 0 !important;
+  min-height: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Pagado: solid magenta → coral gradient */
+.income-bar.is-pagado {
   background: linear-gradient(
     to top,
     #b23c99 0%,
@@ -937,24 +966,32 @@ th.num {
     #e04661 85%,
     #e24d5b 100%
   );
-  transition:
-    height 0.35s ease,
-    box-shadow 0.2s ease,
-    background 0.2s ease;
 }
 
-/* Vista anual: exact 57.14px bar width → radius 57.14*(16/117)≈7.8px */
+/* Próximos: pale fill + magenta outline (matches summary outline dot) */
+.income-bar.is-proximos {
+  background: #f7e7f5;
+  box-shadow: inset 0 0 0 1.5px #e11d74;
+}
+
 .income-bars-wrap.is-anual .income-bar {
+  flex: 0 0 var(--income-anual-bar-width);
   width: var(--income-anual-bar-width);
   min-width: var(--income-anual-bar-width);
   max-width: var(--income-anual-bar-width);
-  border-radius: 7.8px 7.8px 0 0;
+  /* ~27px bar → 27*(16/117)≈3.7px; keep readable round */
+  border-radius: 5px 5px 0 0;
 }
 
-/* Selected (dic): pale pink fill + thin magenta outline (pixel-ref) */
-.income-bar.is-selected {
-  background: #f7e7f5;
+/* Selected period: keep series styles, add outer ring on both */
+.income-bar.is-pagado.is-selected {
   box-shadow: 0 0 0 1.5px #e11d74;
+}
+
+.income-bar.is-proximos.is-selected {
+  box-shadow:
+    inset 0 0 0 1.5px #e11d74,
+    0 0 0 1.5px #e11d74;
 }
 
 .income-x {
@@ -1067,13 +1104,12 @@ th.num {
   }
 
   .income-bar {
-    width: 100%;
-    min-width: 1.75rem;
-    max-width: 4.5rem;
+    max-width: 2.75rem;
   }
 
   /* Anual fixed width must win over mensual mobile overrides */
   .income-bars-wrap.is-anual .income-bar {
+    flex: 0 0 var(--income-anual-bar-width);
     width: var(--income-anual-bar-width);
     min-width: var(--income-anual-bar-width);
     max-width: var(--income-anual-bar-width);
