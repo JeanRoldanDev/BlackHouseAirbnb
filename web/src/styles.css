@@ -980,7 +980,7 @@ th.num {
   margin-right: -10px;
 }
 
-/* Próximos: pale + delicate outline — ALWAYS in front */
+/* Próximos: pale + 1px pink outline (never double-ring) */
 .income-bar.is-proximos {
   z-index: 2;
   background: #f7e7f5;
@@ -991,10 +991,9 @@ th.num {
   box-shadow: 0 0 0 1px #e11d74;
 }
 
+/* Selected: keep single 1px inset only — outer+inset looked like 2px */
 .income-bar.is-proximos.is-selected {
-  box-shadow:
-    inset 0 0 0 1px #e11d74,
-    0 0 0 1px #e11d74;
+  box-shadow: inset 0 0 0 1px #e11d74;
 }
 
 /* Hover tooltip: bottom-center origin, then follows mouse (anchor = tip bottom-center) */
