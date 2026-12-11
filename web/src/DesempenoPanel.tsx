@@ -229,7 +229,9 @@ export function DesempenoPanel() {
                 <span key={t}>{formatAxisUsd(t)}</span>
               ))}
             </div>
-            <div className="income-bars-wrap">
+            <div
+              className={`income-bars-wrap${vista === "anual" ? " is-anual" : ""}`}
+            >
               <div className="income-grid" aria-hidden>
                 {ticks.map((t) => (
                   <div key={t} className="income-grid-line" />
@@ -238,7 +240,10 @@ export function DesempenoPanel() {
               <div
                 className="income-bars"
                 style={{
-                  gridTemplateColumns: `repeat(${series.length}, var(--income-bar-col-width))`,
+                  gridTemplateColumns:
+                    vista === "anual"
+                      ? `repeat(${series.length}, var(--income-anual-col-width))`
+                      : `repeat(${series.length}, minmax(0, 1fr))`,
                 }}
               >
                 {series.map((point) => {

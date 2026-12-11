@@ -811,11 +811,16 @@ th.num {
 }
 
 .income-bars-wrap {
-  --income-bar-col-width: 3.25rem;
-  --income-bar-width: 2.4rem;
   position: relative;
   min-width: 0;
   background: #fff;
+  overflow: hidden;
+}
+
+/* Vista anual only: fixed 57.14px bars + horizontal scroll */
+.income-bars-wrap.is-anual {
+  --income-anual-bar-width: 57.14px;
+  --income-anual-col-width: 72px;
   overflow-x: auto;
   overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
@@ -828,14 +833,15 @@ th.num {
   flex-direction: column;
   justify-content: space-between;
   pointer-events: none;
-  /* Stretch grid lines across scrollable bar row width */
+}
+
+.income-bars-wrap.is-anual .income-grid {
   min-width: 100%;
   width: max-content;
 }
 
 .income-grid-line {
   border-top: 1px solid #ebebeb;
-  min-width: 100%;
 }
 
 .income-bars {
@@ -844,12 +850,16 @@ th.num {
   display: grid;
   gap: 0.55rem;
   height: 100%;
-  min-height: 248px;
   align-items: end;
   padding: 0 0.15rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.income-bars-wrap.is-anual .income-bars {
   width: max-content;
   min-width: 100%;
-  box-sizing: border-box;
+  min-height: 248px;
 }
 
 .income-bar-col {
@@ -859,23 +869,31 @@ th.num {
   padding: 0;
   margin: 0;
   height: 100%;
-  width: var(--income-bar-col-width);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
   gap: 0.65rem;
   cursor: pointer;
+  min-width: 0;
+}
+
+.income-bars-wrap.is-anual .income-bar-col {
+  width: var(--income-anual-col-width);
   flex-shrink: 0;
 }
 
 .income-bar-track {
   flex: 1;
-  width: var(--income-bar-width);
+  width: 100%;
   display: flex;
   align-items: flex-end;
   justify-content: center;
   min-height: 0;
+}
+
+.income-bars-wrap.is-anual .income-bar-track {
+  width: var(--income-anual-bar-width);
 }
 
 .desempeno-gradient-defs {
@@ -885,12 +903,12 @@ th.num {
   overflow: hidden;
 }
 
-/* Filled bars: fixed px width; rounded top only; SVG gradient fill */
+/* Vista mensual: proportional bars (no fixed width / no scroll) */
 .income-bar {
   display: block;
-  width: var(--income-bar-width);
-  min-width: var(--income-bar-width);
-  max-width: var(--income-bar-width);
+  width: 78%;
+  max-width: 3.1rem;
+  min-width: 1.6rem;
   box-sizing: border-box;
   border: 0;
   border-radius: 0.85rem 0.85rem 0 0;
@@ -899,6 +917,13 @@ th.num {
   transition:
     height 0.35s ease,
     box-shadow 0.2s ease;
+}
+
+/* Vista anual: exact 57.14px bar width */
+.income-bars-wrap.is-anual .income-bar {
+  width: var(--income-anual-bar-width);
+  min-width: var(--income-anual-bar-width);
+  max-width: var(--income-anual-bar-width);
 }
 
 /* Selected (dic): light-pink fill + magenta outline */
@@ -1006,14 +1031,8 @@ th.num {
     min-height: 230px;
   }
 
-  .income-bars-wrap {
-    --income-bar-col-width: 2.75rem;
-    --income-bar-width: 1.85rem;
-  }
-
   .income-bars {
-    gap: 0.35rem;
-    min-height: 198px;
+    gap: 0.28rem;
   }
 
   .income-x {
@@ -1022,7 +1041,16 @@ th.num {
   }
 
   .income-bar {
+    width: 72%;
+    min-width: 0.9rem;
+    max-width: 2rem;
     border-radius: 0.55rem 0.55rem 0 0;
+  }
+
+  .income-bars-wrap.is-anual .income-bar {
+    width: var(--income-anual-bar-width);
+    min-width: var(--income-anual-bar-width);
+    max-width: var(--income-anual-bar-width);
   }
 }
 
