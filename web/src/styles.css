@@ -902,7 +902,11 @@ th.num {
   overflow: hidden;
 }
 
-/* Thicker responsive bars (mensual); strong rounded tops, flat bottoms */
+/*
+ * Bar shape radius is in the SVG path (16/117 of width from ref PNG).
+ * CSS border-radius on <svg>/<rect> does not reliably clip the fill — that was
+ * why Jean saw square tops on localhost despite radius in CSS.
+ */
 .income-bar {
   display: block;
   width: 92%;
@@ -910,8 +914,8 @@ th.num {
   min-width: 2.4rem;
   box-sizing: border-box;
   border: 0;
-  border-radius: 1.75rem 1.75rem 0 0;
-  overflow: hidden;
+  border-radius: 0;
+  overflow: visible;
   background: transparent;
   transition:
     height 0.35s ease,
@@ -1043,7 +1047,6 @@ th.num {
     width: 88%;
     min-width: 1.5rem;
     max-width: 3.25rem;
-    border-radius: 1.25rem 1.25rem 0 0;
   }
 
   /* Anual fixed width must win over mensual mobile overrides */

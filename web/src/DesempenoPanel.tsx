@@ -40,6 +40,36 @@ const YEARLY: MonthPoint[] = [
 /** Exact vertical stops sampled from reference (offset 0 = bottom). */
 const FILL_GRADIENT_ID = "desempenoIncomeFill";
 
+/**
+ * Ref PNG: filled bar ~117px wide, top corner radius ~16px.
+ * Scale in SVG viewBox units so live CSS width always keeps ratio 16/117.
+ */
+const BAR_VIEW_W = 40;
+const BAR_VIEW_H = 100;
+const BAR_TOP_RADIUS_RATIO = 16 / 117;
+const BAR_TOP_RADIUS_VB = BAR_VIEW_W * BAR_TOP_RADIUS_RATIO;
+
+/** Rounded-top, flat-bottom bar path in viewBox coords (CSS border-radius does not clip SVG rect fills). */
+function barTopRoundedPath(
+  w = BAR_VIEW_W,
+  h = BAR_VIEW_H,
+  r = BAR_TOP_RADIUS_VB,
+): string {
+  const rr = Math.min(r, w / 2, h);
+  return [
+    `M ${rr} 0`,
+    `H ${w - rr}`,
+    `A ${rr} ${rr} 0 0 1 ${w} ${rr}`,
+    `V ${h}`,
+    `H 0`,
+    `V ${rr}`,
+    `A ${rr} ${rr} 0 0 1 ${rr} 0`,
+    "Z",
+  ].join(" ");
+}
+
+const BAR_ROUNDED_TOP_PATH = barTopRoundedPath();
+
 function formatAxisUsd(n: number): string {
   if (n >= 1000) {
     const k = n / 1000;
@@ -267,16 +297,13 @@ export function DesempenoPanel() {
                       <span className="income-bar-track">
                         <svg
                           className={`income-bar${active ? " is-selected" : ""}`}
-                          viewBox="0 0 40 100"
+                          viewBox={`0 0 ${BAR_VIEW_W} ${BAR_VIEW_H}`}
                           preserveAspectRatio="none"
                           style={{ height: `${height}%` }}
                           aria-hidden
                         >
-                          <rect
-                            x="0"
-                            y="0"
-                            width="40"
-                            height="100"
+                          <path
+                            d={BAR_ROUNDED_TOP_PATH}
                             fill={
                               active
                                 ? "#ffd6e5"
