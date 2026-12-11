@@ -64,6 +64,38 @@ const DECEMBER_SUMMARY = {
   carga: 590,
 } as const;
 
+/** Single source of truth — order and labels must stay exact. */
+const SUMMARY_COLUMNS = [
+  {
+    key: "pagado",
+    label: "Pagado",
+    amount: DECEMBER_SUMMARY.pagado,
+    withCode: true,
+    dot: "solid" as const,
+  },
+  {
+    key: "proximos",
+    label: "Próximos",
+    amount: DECEMBER_SUMMARY.proximos,
+    withCode: false,
+    dot: "outline" as const,
+  },
+  {
+    key: "total",
+    label: "Total",
+    amount: DECEMBER_SUMMARY.pagado + DECEMBER_SUMMARY.proximos,
+    withCode: true,
+    dot: null,
+  },
+  {
+    key: "carga",
+    label: "Carga",
+    amount: DECEMBER_SUMMARY.carga,
+    withCode: false,
+    dot: null,
+  },
+] as const;
+
 function yTicks(max: number): number[] {
   const nice = Math.ceil(max / 4) * 4 || 4;
   const step = nice / 4;
@@ -262,39 +294,29 @@ export function DesempenoPanel() {
           {DECEMBER_SUMMARY.periodLabel}
         </h2>
         <div className="desempeno-summary-metrics">
-          <div className="desempeno-summary-metric">
-            <p className="desempeno-summary-amount">
-              {formatMoneyUsd(DECEMBER_SUMMARY.pagado, true)}
-            </p>
-            <p className="desempeno-summary-label">
-              <span className="desempeno-summary-dot is-solid" aria-hidden />
-              Pagado
-            </p>
-          </div>
-          <div className="desempeno-summary-metric">
-            <p className="desempeno-summary-amount">
-              {formatMoneyUsd(DECEMBER_SUMMARY.proximos)}
-            </p>
-            <p className="desempeno-summary-label">
-              <span className="desempeno-summary-dot is-outline" aria-hidden />
-              Próximos
-            </p>
-          </div>
-          <div className="desempeno-summary-metric">
-            <p className="desempeno-summary-amount">
-              {formatMoneyUsd(
-                DECEMBER_SUMMARY.pagado + DECEMBER_SUMMARY.proximos,
-                true,
-              )}
-            </p>
-            <p className="desempeno-summary-label">Total</p>
-          </div>
-          <div className="desempeno-summary-metric">
-            <p className="desempeno-summary-amount">
-              {formatMoneyUsd(DECEMBER_SUMMARY.carga)}
-            </p>
-            <p className="desempeno-summary-label">Carga</p>
-          </div>
+          {SUMMARY_COLUMNS.map((col) => (
+            <div
+              key={col.key}
+              className="desempeno-summary-metric"
+              data-summary-key={col.key}
+            >
+              <p className="desempeno-summary-amount">
+                {formatMoneyUsd(col.amount, col.withCode)}
+              </p>
+              <p className="desempeno-summary-label" data-summary-label={col.label}>
+                {col.dot === "solid" ? (
+                  <span className="desempeno-summary-dot is-solid" aria-hidden />
+                ) : null}
+                {col.dot === "outline" ? (
+                  <span
+                    className="desempeno-summary-dot is-outline"
+                    aria-hidden
+                  />
+                ) : null}
+                {col.label}
+              </p>
+            </div>
+          ))}
         </div>
       </section>
     </div>
