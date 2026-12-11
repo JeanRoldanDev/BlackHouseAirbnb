@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 
 type Vista = "mensual" | "anual";
 
@@ -166,11 +167,23 @@ export function DesempenoPanel() {
     series.find((p) => p.key === selectedKey) ?? series[series.length - 1]!;
 
   function showTipFor(point: PeriodPoint, el: HTMLElement) {
-    const r = el.getBoundingClientRect();
+    const track = el.querySelector(".income-bar-track") as HTMLElement | null;
+    const visibleBars = [
+      ...el.querySelectorAll<HTMLElement>(".income-bar:not(.is-empty)"),
+    ];
+    const anchor = track ?? el;
+    const ar = anchor.getBoundingClientRect();
+    /* Tallest visible bar top — not the empty track top */
+    let topY = Number.POSITIVE_INFINITY;
+    for (const bar of visibleBars) {
+      topY = Math.min(topY, bar.getBoundingClientRect().top);
+    }
+    if (!Number.isFinite(topY)) topY = ar.top + 24;
+    /* Center X on the bar group; Y at the crown of the tallest bar */
     setTip({
       point,
-      x: r.left + r.width / 2,
-      y: r.top + 12,
+      x: ar.left + ar.width / 2,
+      y: topY - 8,
     });
   }
 
@@ -359,42 +372,48 @@ export function DesempenoPanel() {
         </div>
       </section>
 
-      {tip ? (
-        <div
-          className="income-tooltip"
-          role="tooltip"
-          style={{ left: tip.x, top: tip.y }}
-        >
-          <div className="income-tooltip-title">
-            {periodTooltipTitle(tip.point, vista)}
-          </div>
-          <div className="income-tooltip-row">
-            <span className="income-tooltip-label">
-              <span className="desempeno-summary-dot is-solid" aria-hidden />
-              Pagado
-            </span>
-            <span className="income-tooltip-value">
-              {formatMoneyUsd(tip.point.pagado)}
-            </span>
-          </div>
-          <div className="income-tooltip-row">
-            <span className="income-tooltip-label">
-              <span className="desempeno-summary-dot is-outline" aria-hidden />
-              Próximos
-            </span>
-            <span className="income-tooltip-value">
-              {formatMoneyUsd(tip.point.proximos, true)}
-            </span>
-          </div>
-          <div className="income-tooltip-divider" aria-hidden />
-          <div className="income-tooltip-row is-total">
-            <span className="income-tooltip-label">Total (USD)</span>
-            <span className="income-tooltip-value">
-              {formatMoneyUsd(periodTotal(tip.point), true)}
-            </span>
-          </div>
-        </div>
-      ) : null}
+      {tip
+        ? createPortal(
+            <div
+              className="income-tooltip"
+              role="tooltip"
+              style={{ left: tip.x, top: tip.y }}
+            >
+              <div className="income-tooltip-title">
+                {periodTooltipTitle(tip.point, vista)}
+              </div>
+              <div className="income-tooltip-row">
+                <span className="income-tooltip-label">
+                  <span className="desempeno-summary-dot is-solid" aria-hidden />
+                  Pagado
+                </span>
+                <span className="income-tooltip-value">
+                  {formatMoneyUsd(tip.point.pagado)}
+                </span>
+              </div>
+              <div className="income-tooltip-row">
+                <span className="income-tooltip-label">
+                  <span
+                    className="desempeno-summary-dot is-outline"
+                    aria-hidden
+                  />
+                  Próximos
+                </span>
+                <span className="income-tooltip-value">
+                  {formatMoneyUsd(tip.point.proximos, true)}
+                </span>
+              </div>
+              <div className="income-tooltip-divider" aria-hidden />
+              <div className="income-tooltip-row is-total">
+                <span className="income-tooltip-label">Total (USD)</span>
+                <span className="income-tooltip-value">
+                  {formatMoneyUsd(periodTotal(tip.point), true)}
+                </span>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
 
       <section
         className="desempeno-summary-card"

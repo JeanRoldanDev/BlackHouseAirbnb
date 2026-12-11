@@ -913,15 +913,17 @@ th.num {
   flex-shrink: 0;
 }
 
-/* Side-by-side ONLY (never stack): Pagado | Próximos, equal width */
+/* Side-by-side ONLY: Pagado | Próximos, equal width, shared baseline */
 .income-bar-track {
+  --income-bar-gap: 3px;
+  --income-bar-radius: 16px; /* pixel-ref top radius */
   flex: 1;
   width: 100%;
   display: flex;
   flex-direction: row;
-  align-items: flex-end;
+  align-items: flex-end; /* shared baseline */
   justify-content: center;
-  gap: 3px;
+  gap: var(--income-bar-gap);
   min-height: 0;
   isolation: isolate;
 }
@@ -929,23 +931,25 @@ th.num {
 .income-bars-wrap.is-anual .income-bar-track {
   width: var(--income-anual-pair-width);
   gap: var(--income-anual-bar-gap);
+  --income-bar-radius: calc(var(--income-anual-bar-width) * 16 / 117);
 }
 
 /*
- * Equal-width grouped bars. Rounded tops ~16/117 of bar width.
+ * Equal-width grouped bars (both slots always same width).
  * Pagado behind (z-index 1); Próximos in front (z-index 2).
  */
 .income-bar {
   display: block;
   flex: 1 1 0;
-  width: 0; /* equal flex siblings */
-  max-width: 3.6rem;
+  width: 0; /* force equal flex widths */
+  max-width: none;
   min-width: 0;
   box-sizing: border-box;
   border: 0;
-  border-radius: 11.3px 11.3px 0 0;
+  border-radius: var(--income-bar-radius) var(--income-bar-radius) 0 0;
   overflow: hidden;
   position: relative;
+  align-self: flex-end;
   transition:
     height 0.35s ease,
     box-shadow 0.2s ease,
@@ -955,6 +959,7 @@ th.num {
 .income-bar.is-empty {
   height: 0 !important;
   min-height: 0;
+  /* keep width in the flex row so siblings stay equal */
   visibility: hidden;
   pointer-events: none;
 }
@@ -985,7 +990,6 @@ th.num {
   width: var(--income-anual-bar-width);
   min-width: var(--income-anual-bar-width);
   max-width: var(--income-anual-bar-width);
-  border-radius: 7.8px 7.8px 0 0;
 }
 
 .income-bar.is-pagado.is-selected {
@@ -998,11 +1002,11 @@ th.num {
     0 0 0 1.5px #e11d74;
 }
 
-/* Hover tooltip (fixed; not clipped by chart overflow) */
+/* Hover tooltip: centered on bar group, sits directly above tallest bar */
 .income-tooltip {
   position: fixed;
   z-index: 10050;
-  transform: translate(-50%, 0);
+  transform: translate(-50%, -100%);
   min-width: 11.5rem;
   max-width: 16rem;
   padding: 0.7rem 0.85rem 0.75rem;
@@ -1181,11 +1185,10 @@ th.num {
     padding: 0.28rem 0.4rem;
   }
 
-  .income-bar {
-    max-width: 2.75rem;
+  .income-bar-track {
+    --income-bar-radius: 12px;
   }
 
-  /* Anual fixed width must win over mensual mobile overrides */
   .income-bars-wrap.is-anual .income-bar {
     flex: 0 0 var(--income-anual-bar-width);
     width: var(--income-anual-bar-width);
