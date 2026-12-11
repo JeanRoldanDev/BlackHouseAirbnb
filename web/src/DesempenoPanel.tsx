@@ -8,9 +8,8 @@ type MonthPoint = {
   value: number;
 };
 
-/** Mock ingresos mensuales (mar–dic): sept bajo, nov alto, dic medio (seleccionado). */
+/** Mock: last 9 months (abr–dic). sept bajo, nov alto, dic medio (seleccionado). */
 const MONTHLY: MonthPoint[] = [
-  { key: "mar", label: "mar", value: 180 },
   { key: "abr", label: "abr", value: 310 },
   { key: "may", label: "may", value: 390 },
   { key: "jun", label: "jun", value: 520 },
@@ -22,7 +21,15 @@ const MONTHLY: MonthPoint[] = [
   { key: "dic", label: "dic", value: 590 },
 ];
 
+/** Vista anual: 12 years of mock ingresos. */
 const YEARLY: MonthPoint[] = [
+  { key: "2015", label: "2015", value: 2100 },
+  { key: "2016", label: "2016", value: 2800 },
+  { key: "2017", label: "2017", value: 3400 },
+  { key: "2018", label: "2018", value: 3900 },
+  { key: "2019", label: "2019", value: 4500 },
+  { key: "2020", label: "2020", value: 3200 },
+  { key: "2021", label: "2021", value: 5100 },
   { key: "2022", label: "2022", value: 4200 },
   { key: "2023", label: "2023", value: 6100 },
   { key: "2024", label: "2024", value: 7800 },
@@ -228,7 +235,9 @@ export function DesempenoPanel() {
 
         <div className="income-chart" role="img" aria-label="Gráfico de ingresos">
           <div className="income-chart-plot">
-            <div className="income-bars-wrap">
+            <div
+              className={`income-bars-wrap${vista === "anual" ? " is-anual" : ""}`}
+            >
               <div className="income-grid" aria-hidden>
                 {ticks.map((t) => (
                   <div key={t} className="income-grid-line" />
@@ -237,7 +246,10 @@ export function DesempenoPanel() {
               <div
                 className="income-bars"
                 style={{
-                  gridTemplateColumns: `repeat(${series.length}, minmax(0, 1fr))`,
+                  gridTemplateColumns:
+                    vista === "anual"
+                      ? `repeat(${series.length}, var(--income-anual-col-width))`
+                      : `repeat(${series.length}, minmax(0, 1fr))`,
                 }}
               >
                 {series.map((point) => {
