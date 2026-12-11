@@ -1086,7 +1086,7 @@ th.num {
   border-radius: 999px;
   white-space: nowrap;
   text-transform: lowercase;
-  font-weight: 450;
+  font-weight: 400;
   transition:
     background 140ms ease,
     color 140ms ease;
