@@ -72,15 +72,6 @@ function formatAxisUsd(n: number): string {
   return `$${n} USD`;
 }
 
-function formatFullUsd(n: number): string {
-  return new Intl.NumberFormat("es-EC", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(n);
-}
-
 function formatMoneyUsd(n: number, withCode = false): string {
   const amount = new Intl.NumberFormat("en-US", {
     style: "currency",
@@ -131,12 +122,12 @@ const SUMMARY_COLUMNS = [
 
 const Y_AXIS_HEADROOM = 1.14;
 
-/** Exactly 4 Y ticks / grid lines (0 → auto-scaled max). */
+/** 5 Y labels → 4 adaptive intervals (ref: $0/$300/$600/$900/$1.2K). */
 function yTicks(max: number): number[] {
   const padded = Math.max(max, 1) * Y_AXIS_HEADROOM;
   const grain = padded >= 5000 ? 100 : 50;
-  const step = Math.max(grain, Math.ceil(padded / 3 / grain) * grain);
-  return [0, step, step * 2, step * 3];
+  const step = Math.max(grain, Math.ceil(padded / 4 / grain) * grain);
+  return [0, step, step * 2, step * 3, step * 4];
 }
 
 function barHeightPct(value: number, chartMax: number): number {
@@ -294,15 +285,6 @@ export function DesempenoPanel() {
           </div>
         </div>
 
-        <p className="desempeno-selected">
-          <span className="desempeno-selected-label">{selected.label}</span>
-          <strong>{formatFullUsd(periodTotal(selected))}</strong>
-          <span className="desempeno-selected-breakdown">
-            Pagado {formatFullUsd(selected.pagado)} · Próximos{" "}
-            {formatFullUsd(selected.proximos)}
-          </span>
-        </p>
-
         <div
           className="income-chart"
           role="img"
@@ -317,21 +299,22 @@ export function DesempenoPanel() {
                   <div key={t} className="income-grid-line" />
                 ))}
               </div>
-              <div
-                className="income-bars"
-                style={{
-                  gridTemplateColumns: `repeat(${series.length}, var(--income-col-width))`,
-                }}
-              >
+              <div className="income-bars">
                 {series.map((point) => {
                   const active = point.key === selected.key;
                   const pagadoH = barHeightPct(point.pagado, chartMax);
                   const proximosH = barHeightPct(point.proximos, chartMax);
+                  const hasPair = pagadoH > 0 && proximosH > 0;
                   return (
                     <button
                       key={point.key}
                       type="button"
-                      className={`income-bar-col${active ? " is-active" : ""}`}
+                      className={`income-bar-col${active ? " is-active" : ""}${hasPair ? " has-pair" : ""}`}
+                      style={{
+                        width: hasPair
+                          ? "var(--income-pair-width)"
+                          : "var(--income-col-width)",
+                      }}
                       onClick={() => setSelectedKey(point.key)}
                       onMouseEnter={() => tipAtChartBottomCenter(point)}
                       onMouseMove={(e) =>
@@ -343,7 +326,14 @@ export function DesempenoPanel() {
                       aria-pressed={active}
                       aria-label={`${point.label}: Pagado ${formatMoneyUsd(point.pagado)}, Próximos ${formatMoneyUsd(point.proximos, true)}, Total ${formatMoneyUsd(periodTotal(point), true)}`}
                     >
-                      <span className="income-bar-track">
+                      <span
+                        className="income-bar-track"
+                        style={{
+                          width: hasPair
+                            ? "var(--income-pair-width)"
+                            : "var(--income-bar-width)",
+                        }}
+                      >
                         {/* Pagado behind (z-index 1); Próximos in front (z-index 2) */}
                         <span
                           className={`income-bar is-pagado${active ? " is-selected" : ""}${pagadoH <= 0 ? " is-empty" : ""}`}
