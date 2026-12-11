@@ -81,7 +81,7 @@ export default function App() {
         {nav === "pagado" ? (
           <div className="pagado">
             <header className="page-head">
-              <h1>Cargas</h1>
+              <h1>Carga</h1>
               <p>
                 Cada fila de Ingresos es un grupo de cobro (una carga CBV):
                 cantidad de reservas del archivo, fecha en que se recibió el
@@ -152,10 +152,10 @@ export default function App() {
           <DesempenoPanel />
         ) : (
           <div className="placeholder">
-            <h1>Cargas</h1>
-            <p>Disponible más adelante. Por ahora trabaja en Cargas, Próximos, Pagado o Desempeño.</p>
+            <h1>Carga</h1>
+            <p>Disponible más adelante. Por ahora trabaja en Carga, Próximos, Pagado o Desempeño.</p>
             <button type="button" className="text-btn" onClick={() => setNav("pagado")}>
-              Ir a Cargas
+              Ir a Carga
             </button>
           </div>
         )}
