@@ -95,7 +95,7 @@ type Props = {
 
 export function InformesTable({ rows, formatDay, formatMoney }: Props) {
   if (rows.length === 0) {
-    return <p className="empty">Aún no hay filas de informes.</p>;
+    return <p className="empty">Aún no hay filas de Pagado.</p>;
   }
 
   return (
