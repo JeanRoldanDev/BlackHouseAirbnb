@@ -65,26 +65,27 @@ CREATE TABLE IF NOT EXISTS proximas (
 	cleaning_fee REAL NOT NULL,
 	pet_fee REAL NOT NULL,
 	total REAL NOT NULL,
-	transaction_type TEXT NOT NULL DEFAULT ''
+	transaction_type TEXT NOT NULL DEFAULT '',
+	status TEXT NOT NULL DEFAULT ''
 );
 `
 	if _, err := s.DB.Exec(schema); err != nil {
 		return fmt.Errorf("migrate schema: %w", err)
 	}
-	if err := s.ensureProximasTypeColumn(); err != nil {
+	if err := s.ensureProximasColumns("transaction_type", "status"); err != nil {
 		return err
 	}
 	return nil
 }
 
-// ensureProximasTypeColumn adds transaction_type for DBs created before that column existed.
-func (s *Store) ensureProximasTypeColumn() error {
+// ensureProximasColumns adds missing columns for DBs created before those fields existed.
+func (s *Store) ensureProximasColumns(names ...string) error {
 	rows, err := s.DB.Query(`PRAGMA table_info(proximas)`)
 	if err != nil {
 		return fmt.Errorf("pragma proximas: %w", err)
 	}
 	defer rows.Close()
-	hasType := false
+	have := map[string]bool{}
 	for rows.Next() {
 		var cid int
 		var name, ctype string
@@ -93,18 +94,19 @@ func (s *Store) ensureProximasTypeColumn() error {
 		if err := rows.Scan(&cid, &name, &ctype, &notnull, &dflt, &pk); err != nil {
 			return fmt.Errorf("scan pragma: %w", err)
 		}
-		if name == "transaction_type" {
-			hasType = true
-		}
+		have[name] = true
 	}
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	if hasType {
-		return nil
-	}
-	if _, err := s.DB.Exec(`ALTER TABLE proximas ADD COLUMN transaction_type TEXT NOT NULL DEFAULT ''`); err != nil {
-		return fmt.Errorf("add transaction_type: %w", err)
+	for _, name := range names {
+		if have[name] {
+			continue
+		}
+		q := fmt.Sprintf(`ALTER TABLE proximas ADD COLUMN %s TEXT NOT NULL DEFAULT ''`, name)
+		if _, err := s.DB.Exec(q); err != nil {
+			return fmt.Errorf("add %s: %w", name, err)
+		}
 	}
 	return nil
 }
@@ -248,8 +250,8 @@ func (s *Store) ReplaceProximas(rows []models.ParsedProxima) ([]models.Proxima, 
 	}
 
 	insert, err := tx.Prepare(
-		`INSERT INTO proximas (date, reservation_code, guest, amount, service_fee, cleaning_fee, pet_fee, total, transaction_type)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO proximas (date, reservation_code, guest, amount, service_fee, cleaning_fee, pet_fee, total, transaction_type, status)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("prepare proximas insert: %w", err)
@@ -264,7 +266,7 @@ func (s *Store) ReplaceProximas(rows []models.ParsedProxima) ([]models.Proxima, 
 		}
 		r, err := insert.Exec(
 			row.Date, row.ReservationCode, row.Guest,
-			row.Amount, row.ServiceFee, row.CleaningFee, row.PetFee, row.Total, txType,
+			row.Amount, row.ServiceFee, row.CleaningFee, row.PetFee, row.Total, txType, row.Status,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("insert proxima: %w", err)
@@ -284,6 +286,7 @@ func (s *Store) ReplaceProximas(rows []models.ParsedProxima) ([]models.Proxima, 
 			PetFee:          row.PetFee,
 			Total:           row.Total,
 			TransactionType: txType,
+			Status:          row.Status,
 		})
 	}
 
@@ -296,7 +299,7 @@ func (s *Store) ReplaceProximas(rows []models.ParsedProxima) ([]models.Proxima, 
 // ListProximas returns all pending rows newest-first by date, then id.
 func (s *Store) ListProximas() ([]models.Proxima, error) {
 	rows, err := s.DB.Query(
-		`SELECT id, date, reservation_code, guest, amount, service_fee, cleaning_fee, pet_fee, total, transaction_type
+		`SELECT id, date, reservation_code, guest, amount, service_fee, cleaning_fee, pet_fee, total, transaction_type, status
 		 FROM proximas ORDER BY date DESC, id ASC`,
 	)
 	if err != nil {
@@ -310,7 +313,7 @@ func (s *Store) ListProximas() ([]models.Proxima, error) {
 		if err := rows.Scan(
 			&item.ID, &item.Date, &item.ReservationCode, &item.Guest,
 			&item.Amount, &item.ServiceFee, &item.CleaningFee, &item.PetFee, &item.Total,
-			&item.TransactionType,
+			&item.TransactionType, &item.Status,
 		); err != nil {
 			return nil, fmt.Errorf("scan proxima: %w", err)
 		}

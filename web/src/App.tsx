@@ -28,6 +28,7 @@ function proximasToInformes(rows: Proxima[]): InformeRow[] {
     guest: row.guest,
     total: row.total,
     transactionType: row.transactionType || "Reserva",
+    status: row.status || "",
   }));
 }
 
@@ -87,8 +88,12 @@ export default function App() {
   async function handlePendingUpload(file: File) {
     const result = await uploadProximas(file);
     setProximosRows(proximasToInformes(result.proximas));
+    const skipNote =
+      result.skipped > 0
+        ? ` · ${result.skipped} omitida(s) de ${result.sheetDataRows} en el archivo`
+        : ` · ${result.sheetDataRows} en el archivo`;
     setPendingOk(
-      `Pendientes actualizadas: ${result.count} filas desde ${result.fileName} (tabla proximas; Pagado intacto)`,
+      `Pendientes: ${result.count} transacciones desde ${result.fileName}${skipNote} (proximas; Pagado intacto)`,
     );
   }
 
@@ -192,6 +197,7 @@ export default function App() {
               showYearFilter={false}
               showCargar
               showTransactionType
+              showStatus
               onPendingFile={async (file) => {
                 setPendingOk(null);
                 await handlePendingUpload(file);

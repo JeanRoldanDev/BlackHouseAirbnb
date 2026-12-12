@@ -13,10 +13,12 @@
 | Tarifa por mascota | `pet_fee` |
 | Total | `total` |
 | Tipo | `transaction_type` (Reserva, Ajuste de resolución, Impuestos de ocupación, …) |
+| Estado | `status` (Confirmada, Pendiente, Cancelada, …) — stored, not used as a filter |
 | Anuncio | ignored (context only) |
 
 All Airbnb earnings **types** in the pending export are imported (not only Reserva).
 Rows without confirmation code (e.g. some tax lines) keep code `—`.
+Empty **Monto** falls back to **Total / Paid out**. Unparseable/summary rows are soft-skipped (file does not abort).
 
 Upload behavior: **DELETE all** `proximas`, then **INSERT** file rows. Never writes `loadups` / `reservas`.
 

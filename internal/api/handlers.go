@@ -89,9 +89,11 @@ func (s *Server) UploadCBV(w http.ResponseWriter, r *http.Request) {
 }
 
 type proximasUploadResponse struct {
-	Count    int              `json:"count"`
-	FileName string           `json:"fileName"`
-	Proximas []models.Proxima `json:"proximas"`
+	Count         int              `json:"count"`
+	Skipped       int              `json:"skipped"`
+	SheetDataRows int              `json:"sheetDataRows"`
+	FileName      string           `json:"fileName"`
+	Proximas      []models.Proxima `json:"proximas"`
 }
 
 // ListProximas GET /api/proximas
@@ -127,21 +129,23 @@ func (s *Server) UploadProximas(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	parsed, err := parser.ParsePending(file)
+	parsed, err := parser.ParsePendingDetailed(file)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
-	proximas, err := s.Store.ReplaceProximas(parsed)
+	proximas, err := s.Store.ReplaceProximas(parsed.Rows)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "no se pudo guardar las próximas")
 		return
 	}
 	writeJSON(w, http.StatusCreated, proximasUploadResponse{
-		Count:    len(proximas),
-		FileName: name,
-		Proximas: proximas,
+		Count:         len(proximas),
+		Skipped:       parsed.Skipped,
+		SheetDataRows: parsed.SheetDataRows,
+		FileName:      name,
+		Proximas:      proximas,
 	})
 }
 

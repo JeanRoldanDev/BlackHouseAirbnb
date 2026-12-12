@@ -36,10 +36,14 @@ export type Proxima = {
   total: number;
   /** Airbnb Tipo: Reserva, Ajuste de resolución, Impuestos de ocupación, … */
   transactionType: string;
+  /** Airbnb Estado / Status when present. */
+  status: string;
 };
 
 export type ProximasUploadResult = {
   count: number;
+  skipped: number;
+  sheetDataRows: number;
   fileName: string;
   proximas: Proxima[];
 };

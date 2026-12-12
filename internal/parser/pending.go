@@ -11,10 +11,14 @@ import (
 
 // Airbnb "Upcoming / Próximos / pending" earnings export columns (Spanish + English).
 // Diff vs Carga CBV (paid):
-//   - Pending uses Fecha (or check-in) + fee breakdown + Total/Gross; guest is required for the Pendientes table.
-//   - CBV uses Fecha de inicio + Fecha de salida/Noches + Valor pagado por el huésped (stay length + guest payment).
+//   - Pending uses Fecha (or arrival/check-in) + fee breakdown + Total/Paid out; guest optional.
+//   - CBV uses Fecha de inicio + Fecha de salida/Noches + Valor pagado por el huésped.
 //   - Pending does NOT require end date / nights; CBV does.
 //   - Pending rows go to table proximas (replace); CBV rows go to loadups/reservas (append).
+//
+// Row policy: import every recognizable transaction row (all Tipos). Soft-skip blank /
+// summary / unparseable rows instead of aborting the whole file — aborting left the UI
+// on sample data so Jean saw “solo algunas” transacciones.
 
 var pendingCodeHeaders = []string{
 	"código de confirmación", "codigo de confirmacion",
@@ -23,8 +27,11 @@ var pendingCodeHeaders = []string{
 }
 
 var pendingDateHeaders = []string{
-	"fecha", "fecha de inicio", "fecha de entrada", "fecha entrada",
-	"start date", "check-in", "check in", "inicio", "date",
+	"fecha de llegada", "fecha llegada", "arrival date", "arrival",
+	"fecha de inicio", "fecha de entrada", "fecha entrada",
+	"start date", "check-in", "check in", "inicio",
+	"fecha de salida", "fecha salida", "end date", "check-out", "check out",
+	"fecha", "date",
 }
 
 var pendingGuestHeaders = []string{
@@ -32,7 +39,7 @@ var pendingGuestHeaders = []string{
 }
 
 var pendingAmountHeaders = []string{
-	"monto", "importe", "amount", "ganancias", "earnings",
+	"monto", "importe", "cantidad", "amount", "ganancias", "earnings",
 	"valor pagado por el huésped", "valor pagado por el huesped", "valor pagado",
 	"gross earnings", "ganancias brutas",
 }
@@ -51,12 +58,17 @@ var pendingPetHeaders = []string{
 }
 
 var pendingTotalHeaders = []string{
-	"total", "total pagado", "paid out", "ganancias brutas", "gross earnings",
+	"total", "total pagado", "paid out", "pagado", "ganancias brutas", "gross earnings",
 }
 
 var pendingTypeHeaders = []string{
 	"tipo", "type", "tipo de transacción", "tipo de transaccion",
 	"transaction type", "earnings type", "tipo de ingreso",
+}
+
+var pendingStatusHeaders = []string{
+	"estado", "status", "estado de la reserva", "reservation status",
+	"booking status", "estado del cobro",
 }
 
 type pendingColMap struct {
@@ -69,10 +81,28 @@ type pendingColMap struct {
 	pet      int
 	total    int
 	txType   int
+	status   int
+}
+
+// ParsePendingResult includes imported rows plus how many sheet rows were skipped.
+type ParsePendingResult struct {
+	Rows    []models.ParsedProxima
+	Skipped int
+	// SheetDataRows = non-blank rows after the header (before skip filter).
+	SheetDataRows int
 }
 
 // ParsePending reads an Airbnb pending/upcoming earnings Excel (.xlsx).
 func ParsePending(r io.Reader) ([]models.ParsedProxima, error) {
+	res, err := ParsePendingDetailed(r)
+	if err != nil {
+		return nil, err
+	}
+	return res.Rows, nil
+}
+
+// ParsePendingDetailed is like ParsePending but reports skip/sheet counts.
+func ParsePendingDetailed(r io.Reader) (*ParsePendingResult, error) {
 	f, err := excelize.OpenReader(r)
 	if err != nil {
 		return nil, fmt.Errorf("archivo Excel inválido: %w", err)
@@ -103,35 +133,39 @@ func ParsePending(r io.Reader) ([]models.ParsedProxima, error) {
 	}
 	if headerIdx < 0 {
 		return nil, fmt.Errorf(
-			"no se reconocieron las columnas del Excel pending; se esperan: código de confirmación, fecha, huésped, monto (y tarifas opcionales)",
+			"no se reconocieron las columnas del Excel pending; se esperan: código de confirmación, fecha (o fecha de llegada), monto o total/paid out",
 		)
 	}
 
-	var out []models.ParsedProxima
+	out := ParsePendingResult{}
 	for i := headerIdx + 1; i < len(rows); i++ {
 		row := rows[i]
 		if isBlankRow(row) {
 			continue
 		}
-		parsed, err := parsePendingRow(row, mapping)
+		out.SheetDataRows++
+		parsed, skip, err := parsePendingRow(row, mapping)
 		if err != nil {
-			return nil, fmt.Errorf("fila %d: %w", i+1, err)
-		}
-		if parsed == nil {
+			// Soft-skip bad/summary rows so one junk line does not discard the file.
+			out.Skipped++
 			continue
 		}
-		out = append(out, *parsed)
+		if skip || parsed == nil {
+			out.Skipped++
+			continue
+		}
+		out.Rows = append(out.Rows, *parsed)
 	}
-	if len(out) == 0 {
-		return nil, fmt.Errorf("no se encontraron reservas pendientes en el archivo")
+	if len(out.Rows) == 0 {
+		return nil, fmt.Errorf("no se encontraron transacciones pendientes en el archivo")
 	}
-	return out, nil
+	return &out, nil
 }
 
 func mapPendingHeaders(row []string) (pendingColMap, bool) {
 	m := pendingColMap{
 		code: -1, date: -1, guest: -1, amount: -1,
-		service: -1, cleaning: -1, pet: -1, total: -1, txType: -1,
+		service: -1, cleaning: -1, pet: -1, total: -1, txType: -1, status: -1,
 	}
 	for i, c := range row {
 		key := normalizeHeader(c)
@@ -157,66 +191,89 @@ func mapPendingHeaders(row []string) (pendingColMap, bool) {
 			m.total = i
 		case m.txType < 0 && matchAny(key, pendingTypeHeaders):
 			m.txType = i
+		case m.status < 0 && matchAny(key, pendingStatusHeaders):
+			m.status = i
 		}
+	}
+	// Amount can be satisfied by Paid out / Total alone (common on Airbnb exports).
+	if m.amount < 0 && m.total >= 0 {
+		m.amount = m.total
 	}
 	ok := m.code >= 0 && m.date >= 0 && m.amount >= 0
 	return m, ok
 }
 
-func parsePendingRow(row []string, m pendingColMap) (*models.ParsedProxima, error) {
+func parsePendingRow(row []string, m pendingColMap) (*models.ParsedProxima, bool, error) {
 	code := cell(row, m.code)
 	dateRaw := cell(row, m.date)
 	amountRaw := cell(row, m.amount)
+	totalRaw := ""
+	if m.total >= 0 {
+		totalRaw = cell(row, m.total)
+	}
 	txType := ""
 	if m.txType >= 0 {
 		txType = cell(row, m.txType)
 	}
-	if code == "" && dateRaw == "" && amountRaw == "" {
-		return nil, nil
+	status := ""
+	if m.status >= 0 {
+		status = cell(row, m.status)
 	}
-	// Other Airbnb types (ajustes, impuestos, etc.) may omit confirmation code.
-	if code == "" {
-		code = "—"
+
+	if code == "" && dateRaw == "" && amountRaw == "" && totalRaw == "" {
+		return nil, true, nil
 	}
+	// Summary / totals rows (no date).
 	if dateRaw == "" {
-		return nil, fmt.Errorf("falta fecha")
+		return nil, true, nil
 	}
 	date, err := parseDate(dateRaw)
 	if err != nil {
-		return nil, fmt.Errorf("fecha inválida %q: %w", dateRaw, err)
+		return nil, false, fmt.Errorf("fecha inválida %q: %w", dateRaw, err)
+	}
+
+	// Prefer Amount; if empty, fall back to Total / Paid out.
+	if strings.TrimSpace(amountRaw) == "" {
+		amountRaw = totalRaw
+	}
+	if strings.TrimSpace(amountRaw) == "" {
+		return nil, true, nil
 	}
 	amount, err := parseAmount(amountRaw)
 	if err != nil {
-		return nil, fmt.Errorf("monto inválido %q: %w", amountRaw, err)
+		return nil, false, fmt.Errorf("monto inválido %q: %w", amountRaw, err)
+	}
+
+	if code == "" {
+		code = "—"
 	}
 
 	service := 0.0
 	if m.service >= 0 && cell(row, m.service) != "" {
 		service, err = parseAmount(cell(row, m.service))
 		if err != nil {
-			return nil, fmt.Errorf("tarifa de servicio inválida: %w", err)
+			return nil, false, fmt.Errorf("tarifa de servicio inválida: %w", err)
 		}
 	}
 	cleaning := 0.0
 	if m.cleaning >= 0 && cell(row, m.cleaning) != "" {
 		cleaning, err = parseAmount(cell(row, m.cleaning))
 		if err != nil {
-			return nil, fmt.Errorf("tarifa de limpieza inválida: %w", err)
+			return nil, false, fmt.Errorf("tarifa de limpieza inválida: %w", err)
 		}
 	}
 	pet := 0.0
 	if m.pet >= 0 && cell(row, m.pet) != "" {
 		pet, err = parseAmount(cell(row, m.pet))
 		if err != nil {
-			return nil, fmt.Errorf("tarifa por mascota inválida: %w", err)
+			return nil, false, fmt.Errorf("tarifa por mascota inválida: %w", err)
 		}
 	}
 
 	total := amount + service + cleaning + pet
-	if m.total >= 0 && cell(row, m.total) != "" {
-		total, err = parseAmount(cell(row, m.total))
-		if err != nil {
-			return nil, fmt.Errorf("total inválido: %w", err)
+	if totalRaw != "" {
+		if t, err := parseAmount(totalRaw); err == nil {
+			total = t
 		}
 	}
 
@@ -227,7 +284,6 @@ func parsePendingRow(row []string, m pendingColMap) (*models.ParsedProxima, erro
 		}
 	}
 
-	// If amount mapped to the same column as total (gross-only export), treat amount as net = total.
 	if m.amount == m.total {
 		amount = total
 		service, cleaning, pet = 0, 0, 0
@@ -247,7 +303,8 @@ func parsePendingRow(row []string, m pendingColMap) (*models.ParsedProxima, erro
 		PetFee:          pet,
 		Total:           total,
 		TransactionType: txType,
-	}, nil
+		Status:          status,
+	}, false, nil
 }
 
 // DetectPendingFilename returns true when the upload name looks like an Airbnb pending export.

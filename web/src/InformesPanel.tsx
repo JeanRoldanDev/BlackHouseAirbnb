@@ -17,6 +17,8 @@ type Props = {
   onPendingFile?: (file: File) => Promise<void>;
   /** Show Airbnb Tipo column (Pendientes). */
   showTransactionType?: boolean;
+  /** Show Airbnb Estado column (Pendientes). */
+  showStatus?: boolean;
 };
 
 const MONTH_NAMES = [
@@ -71,6 +73,7 @@ export function InformesPanel({
   showCargar = false,
   onPendingFile,
   showTransactionType = false,
+  showStatus = false,
 }: Props) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -386,6 +389,7 @@ export function InformesPanel({
           formatDay={formatDay}
           formatMoney={formatMoney}
           showTransactionType={showTransactionType}
+          showStatus={showStatus}
         />
       </section>
 

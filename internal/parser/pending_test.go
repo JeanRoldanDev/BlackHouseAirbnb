@@ -37,6 +37,9 @@ func TestParsePendingFixture(t *testing.T) {
 	if first.TransactionType != "Reserva" {
 		t.Errorf("type=%q", first.TransactionType)
 	}
+	if first.Status != "Confirmada" {
+		t.Errorf("status=%q", first.Status)
+	}
 	adj := rows[4]
 	if adj.TransactionType != "Ajuste de resolución" || adj.Amount != -45 {
 		t.Errorf("ajuste type=%q amount=%v", adj.TransactionType, adj.Amount)
@@ -44,6 +47,9 @@ func TestParsePendingFixture(t *testing.T) {
 	tax := rows[5]
 	if tax.TransactionType != "Impuestos de ocupación" || tax.ReservationCode != "—" {
 		t.Errorf("tax type=%q code=%q", tax.TransactionType, tax.ReservationCode)
+	}
+	if tax.Total != 28.5 {
+		t.Errorf("tax total (from empty Amount fallback)=%v", tax.Total)
 	}
 }
 
