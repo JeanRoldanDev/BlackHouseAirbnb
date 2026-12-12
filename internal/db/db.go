@@ -64,11 +64,47 @@ CREATE TABLE IF NOT EXISTS proximas (
 	service_fee REAL NOT NULL,
 	cleaning_fee REAL NOT NULL,
 	pet_fee REAL NOT NULL,
-	total REAL NOT NULL
+	total REAL NOT NULL,
+	transaction_type TEXT NOT NULL DEFAULT ''
 );
 `
 	if _, err := s.DB.Exec(schema); err != nil {
 		return fmt.Errorf("migrate schema: %w", err)
+	}
+	if err := s.ensureProximasTypeColumn(); err != nil {
+		return err
+	}
+	return nil
+}
+
+// ensureProximasTypeColumn adds transaction_type for DBs created before that column existed.
+func (s *Store) ensureProximasTypeColumn() error {
+	rows, err := s.DB.Query(`PRAGMA table_info(proximas)`)
+	if err != nil {
+		return fmt.Errorf("pragma proximas: %w", err)
+	}
+	defer rows.Close()
+	hasType := false
+	for rows.Next() {
+		var cid int
+		var name, ctype string
+		var notnull, pk int
+		var dflt any
+		if err := rows.Scan(&cid, &name, &ctype, &notnull, &dflt, &pk); err != nil {
+			return fmt.Errorf("scan pragma: %w", err)
+		}
+		if name == "transaction_type" {
+			hasType = true
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if hasType {
+		return nil
+	}
+	if _, err := s.DB.Exec(`ALTER TABLE proximas ADD COLUMN transaction_type TEXT NOT NULL DEFAULT ''`); err != nil {
+		return fmt.Errorf("add transaction_type: %w", err)
 	}
 	return nil
 }
@@ -212,8 +248,8 @@ func (s *Store) ReplaceProximas(rows []models.ParsedProxima) ([]models.Proxima, 
 	}
 
 	insert, err := tx.Prepare(
-		`INSERT INTO proximas (date, reservation_code, guest, amount, service_fee, cleaning_fee, pet_fee, total)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO proximas (date, reservation_code, guest, amount, service_fee, cleaning_fee, pet_fee, total, transaction_type)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("prepare proximas insert: %w", err)
@@ -222,9 +258,13 @@ func (s *Store) ReplaceProximas(rows []models.ParsedProxima) ([]models.Proxima, 
 
 	saved := make([]models.Proxima, 0, len(rows))
 	for _, row := range rows {
+		txType := row.TransactionType
+		if txType == "" {
+			txType = "Reserva"
+		}
 		r, err := insert.Exec(
 			row.Date, row.ReservationCode, row.Guest,
-			row.Amount, row.ServiceFee, row.CleaningFee, row.PetFee, row.Total,
+			row.Amount, row.ServiceFee, row.CleaningFee, row.PetFee, row.Total, txType,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("insert proxima: %w", err)
@@ -243,6 +283,7 @@ func (s *Store) ReplaceProximas(rows []models.ParsedProxima) ([]models.Proxima, 
 			CleaningFee:     row.CleaningFee,
 			PetFee:          row.PetFee,
 			Total:           row.Total,
+			TransactionType: txType,
 		})
 	}
 
@@ -255,7 +296,7 @@ func (s *Store) ReplaceProximas(rows []models.ParsedProxima) ([]models.Proxima, 
 // ListProximas returns all pending rows newest-first by date, then id.
 func (s *Store) ListProximas() ([]models.Proxima, error) {
 	rows, err := s.DB.Query(
-		`SELECT id, date, reservation_code, guest, amount, service_fee, cleaning_fee, pet_fee, total
+		`SELECT id, date, reservation_code, guest, amount, service_fee, cleaning_fee, pet_fee, total, transaction_type
 		 FROM proximas ORDER BY date DESC, id ASC`,
 	)
 	if err != nil {
@@ -269,6 +310,7 @@ func (s *Store) ListProximas() ([]models.Proxima, error) {
 		if err := rows.Scan(
 			&item.ID, &item.Date, &item.ReservationCode, &item.Guest,
 			&item.Amount, &item.ServiceFee, &item.CleaningFee, &item.PetFee, &item.Total,
+			&item.TransactionType,
 		); err != nil {
 			return nil, fmt.Errorf("scan proxima: %w", err)
 		}

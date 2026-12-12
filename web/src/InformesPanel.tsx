@@ -15,6 +15,8 @@ type Props = {
   showCargar?: boolean;
   /** Called with the pending .xlsx; parent posts to /api/proximas. */
   onPendingFile?: (file: File) => Promise<void>;
+  /** Show Airbnb Tipo column (Pendientes). */
+  showTransactionType?: boolean;
 };
 
 const MONTH_NAMES = [
@@ -68,6 +70,7 @@ export function InformesPanel({
   showYearFilter = true,
   showCargar = false,
   onPendingFile,
+  showTransactionType = false,
 }: Props) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -382,6 +385,7 @@ export function InformesPanel({
           rows={filtered}
           formatDay={formatDay}
           formatMoney={formatMoney}
+          showTransactionType={showTransactionType}
         />
       </section>
 

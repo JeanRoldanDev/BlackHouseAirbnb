@@ -27,6 +27,7 @@ function proximasToInformes(rows: Proxima[]): InformeRow[] {
     petFee: row.petFee,
     guest: row.guest,
     total: row.total,
+    transactionType: row.transactionType || "Reserva",
   }));
 }
 
@@ -190,6 +191,7 @@ export default function App() {
               formatMoney={formatMoney}
               showYearFilter={false}
               showCargar
+              showTransactionType
               onPendingFile={async (file) => {
                 setPendingOk(null);
                 await handlePendingUpload(file);

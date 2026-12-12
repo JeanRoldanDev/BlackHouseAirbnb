@@ -9,6 +9,8 @@ export type InformeRow = {
   petFee: number;
   guest: string;
   total: number;
+  /** Airbnb earnings type when present (Pendientes / proximas). */
+  transactionType?: string;
 };
 
 /** Spans multiple years/months for year + month filters. */
@@ -91,9 +93,16 @@ type Props = {
   rows: InformeRow[];
   formatDay: (isoDate: string) => string;
   formatMoney: (value: number) => string;
+  /** Pendientes: show Airbnb Tipo (Reserva, Ajuste, Impuestos, …). */
+  showTransactionType?: boolean;
 };
 
-export function InformesTable({ rows, formatDay, formatMoney }: Props) {
+export function InformesTable({
+  rows,
+  formatDay,
+  formatMoney,
+  showTransactionType = false,
+}: Props) {
   if (rows.length === 0) {
     return <p className="empty">Aún no hay filas de Pagado.</p>;
   }
@@ -104,6 +113,7 @@ export function InformesTable({ rows, formatDay, formatMoney }: Props) {
         <thead>
           <tr>
             <th>Fecha</th>
+            {showTransactionType ? <th>Tipo</th> : null}
             <th>Código de reserva</th>
             <th>Huésped</th>
             <th className="num">Monto</th>
@@ -117,6 +127,9 @@ export function InformesTable({ rows, formatDay, formatMoney }: Props) {
           {rows.map((row) => (
             <tr key={row.id}>
               <td>{formatDay(row.date)}</td>
+              {showTransactionType ? (
+                <td>{row.transactionType || "Reserva"}</td>
+              ) : null}
               <td>{row.reservationCode}</td>
               <td>{row.guest}</td>
               <td className="num">{formatMoney(row.amount)}</td>

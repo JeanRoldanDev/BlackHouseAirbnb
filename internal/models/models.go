@@ -29,18 +29,19 @@ type ParsedReservation struct {
 	AmountPaid        float64
 }
 
-// Proxima is one pending (unpaid) reservation row in table proximas.
-// Shape mirrors the Pagado/Informes detail columns (Jean: “copy of transactions”).
+// Proxima is one pending (unpaid) transaction row in table proximas.
+// Shape mirrors Pagado/Informes detail columns, plus Airbnb Tipo (transaction type).
 type Proxima struct {
-	ID              int64   `json:"id"`
-	Date            string  `json:"date"`
-	ReservationCode string  `json:"reservationCode"`
-	Guest           string  `json:"guest"`
-	Amount          float64 `json:"amount"`
-	ServiceFee      float64 `json:"serviceFee"`
-	CleaningFee     float64 `json:"cleaningFee"`
-	PetFee          float64 `json:"petFee"`
-	Total           float64 `json:"total"`
+	ID               int64   `json:"id"`
+	Date             string  `json:"date"`
+	ReservationCode  string  `json:"reservationCode"`
+	Guest            string  `json:"guest"`
+	Amount           float64 `json:"amount"`
+	ServiceFee       float64 `json:"serviceFee"`
+	CleaningFee      float64 `json:"cleaningFee"`
+	PetFee           float64 `json:"petFee"`
+	Total            float64 `json:"total"`
+	TransactionType  string  `json:"transactionType"`
 }
 
 // ParsedProxima is a pending Excel row before persistence.
@@ -53,4 +54,5 @@ type ParsedProxima struct {
 	CleaningFee     float64
 	PetFee          float64
 	Total           float64
+	TransactionType string
 }

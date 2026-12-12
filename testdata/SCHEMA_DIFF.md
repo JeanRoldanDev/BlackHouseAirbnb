@@ -12,7 +12,11 @@
 | Tarifa de limpieza | `cleaning_fee` |
 | Tarifa por mascota | `pet_fee` |
 | Total | `total` |
-| Tipo / Anuncio | ignored (context only) |
+| Tipo | `transaction_type` (Reserva, Ajuste de resolución, Impuestos de ocupación, …) |
+| Anuncio | ignored (context only) |
+
+All Airbnb earnings **types** in the pending export are imported (not only Reserva).
+Rows without confirmation code (e.g. some tax lines) keep code `—`.
 
 Upload behavior: **DELETE all** `proximas`, then **INSERT** file rows. Never writes `loadups` / `reservas`.
 

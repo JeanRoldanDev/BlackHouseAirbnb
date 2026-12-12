@@ -1,8 +1,8 @@
 import type { InformeRow } from "./InformesTable";
 
 /**
- * Próximos: stays that already happened but Airbnb has not paid yet
- * (not future stays). Dates are before “today” in this project (2026-12-11).
+ * Próximos: unpaid Airbnb earnings (not only Reserva — also ajustes, impuestos).
+ * Dates are before “today” in this project (2026-12-11).
  */
 export const sampleProximos: InformeRow[] = [
   {
@@ -16,6 +16,7 @@ export const sampleProximos: InformeRow[] = [
     petFee: 0,
     guest: "Diego Castro",
     total: 477.6,
+    transactionType: "Reserva",
   },
   {
     id: 102,
@@ -28,6 +29,20 @@ export const sampleProximos: InformeRow[] = [
     petFee: 35,
     guest: "Valeria Núñez",
     total: 780.4,
+    transactionType: "Reserva",
+  },
+  {
+    id: 105,
+    year: 2026,
+    reservationCode: "HMPEND02B",
+    date: "2026-12-03",
+    amount: -45,
+    serviceFee: 0,
+    cleaningFee: 0,
+    petFee: 0,
+    guest: "Valeria Núñez",
+    total: -45,
+    transactionType: "Ajuste de resolución",
   },
   {
     id: 103,
@@ -40,6 +55,7 @@ export const sampleProximos: InformeRow[] = [
     petFee: 0,
     guest: "Andrés Paredes",
     total: 359.3,
+    transactionType: "Reserva",
   },
   {
     id: 104,
@@ -52,5 +68,19 @@ export const sampleProximos: InformeRow[] = [
     petFee: 40,
     guest: "Camila Ortiz",
     total: 1006.7,
+    transactionType: "Reserva",
+  },
+  {
+    id: 106,
+    year: 2026,
+    reservationCode: "—",
+    date: "2026-12-01",
+    amount: 28.5,
+    serviceFee: 0,
+    cleaningFee: 0,
+    petFee: 0,
+    guest: "—",
+    total: 28.5,
+    transactionType: "Impuestos de ocupación",
   },
 ];

@@ -54,6 +54,11 @@ var pendingTotalHeaders = []string{
 	"total", "total pagado", "paid out", "ganancias brutas", "gross earnings",
 }
 
+var pendingTypeHeaders = []string{
+	"tipo", "type", "tipo de transacción", "tipo de transaccion",
+	"transaction type", "earnings type", "tipo de ingreso",
+}
+
 type pendingColMap struct {
 	code     int
 	date     int
@@ -63,6 +68,7 @@ type pendingColMap struct {
 	cleaning int
 	pet      int
 	total    int
+	txType   int
 }
 
 // ParsePending reads an Airbnb pending/upcoming earnings Excel (.xlsx).
@@ -125,7 +131,7 @@ func ParsePending(r io.Reader) ([]models.ParsedProxima, error) {
 func mapPendingHeaders(row []string) (pendingColMap, bool) {
 	m := pendingColMap{
 		code: -1, date: -1, guest: -1, amount: -1,
-		service: -1, cleaning: -1, pet: -1, total: -1,
+		service: -1, cleaning: -1, pet: -1, total: -1, txType: -1,
 	}
 	for i, c := range row {
 		key := normalizeHeader(c)
@@ -149,6 +155,8 @@ func mapPendingHeaders(row []string) (pendingColMap, bool) {
 			m.pet = i
 		case m.total < 0 && matchAny(key, pendingTotalHeaders):
 			m.total = i
+		case m.txType < 0 && matchAny(key, pendingTypeHeaders):
+			m.txType = i
 		}
 	}
 	ok := m.code >= 0 && m.date >= 0 && m.amount >= 0
@@ -159,11 +167,19 @@ func parsePendingRow(row []string, m pendingColMap) (*models.ParsedProxima, erro
 	code := cell(row, m.code)
 	dateRaw := cell(row, m.date)
 	amountRaw := cell(row, m.amount)
+	txType := ""
+	if m.txType >= 0 {
+		txType = cell(row, m.txType)
+	}
 	if code == "" && dateRaw == "" && amountRaw == "" {
 		return nil, nil
 	}
+	// Other Airbnb types (ajustes, impuestos, etc.) may omit confirmation code.
 	if code == "" {
-		return nil, fmt.Errorf("falta código de confirmación")
+		code = "—"
+	}
+	if dateRaw == "" {
+		return nil, fmt.Errorf("falta fecha")
 	}
 	date, err := parseDate(dateRaw)
 	if err != nil {
@@ -217,6 +233,10 @@ func parsePendingRow(row []string, m pendingColMap) (*models.ParsedProxima, erro
 		service, cleaning, pet = 0, 0, 0
 	}
 
+	if txType == "" {
+		txType = "Reserva"
+	}
+
 	return &models.ParsedProxima{
 		Date:            date.Format("2006-01-02"),
 		ReservationCode: code,
@@ -226,6 +246,7 @@ func parsePendingRow(row []string, m pendingColMap) (*models.ParsedProxima, erro
 		CleaningFee:     cleaning,
 		PetFee:          pet,
 		Total:           total,
+		TransactionType: txType,
 	}, nil
 }
 

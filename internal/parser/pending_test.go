@@ -18,8 +18,8 @@ func TestParsePendingFixture(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParsePending: %v", err)
 	}
-	if len(rows) != 4 {
-		t.Fatalf("want 4 rows, got %d", len(rows))
+	if len(rows) != 6 {
+		t.Fatalf("want 6 rows (incl. other transaction types), got %d", len(rows))
 	}
 	first := rows[0]
 	if first.ReservationCode != "HMPEND01A" {
@@ -33,6 +33,17 @@ func TestParsePendingFixture(t *testing.T) {
 	}
 	if first.Amount != 420 || first.ServiceFee != 12.6 || first.Total != 477.6 {
 		t.Errorf("amounts amount=%v service=%v total=%v", first.Amount, first.ServiceFee, first.Total)
+	}
+	if first.TransactionType != "Reserva" {
+		t.Errorf("type=%q", first.TransactionType)
+	}
+	adj := rows[4]
+	if adj.TransactionType != "Ajuste de resolución" || adj.Amount != -45 {
+		t.Errorf("ajuste type=%q amount=%v", adj.TransactionType, adj.Amount)
+	}
+	tax := rows[5]
+	if tax.TransactionType != "Impuestos de ocupación" || tax.ReservationCode != "—" {
+		t.Errorf("tax type=%q code=%q", tax.TransactionType, tax.ReservationCode)
 	}
 }
 

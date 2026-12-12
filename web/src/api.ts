@@ -34,6 +34,8 @@ export type Proxima = {
   cleaningFee: number;
   petFee: number;
   total: number;
+  /** Airbnb Tipo: Reserva, Ajuste de resolución, Impuestos de ocupación, … */
+  transactionType: string;
 };
 
 export type ProximasUploadResult = {
