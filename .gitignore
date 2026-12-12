@@ -32,3 +32,12 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# App data & frontend
+data/
+web/node_modules/
+web/dist/
+*.db
+
+# OS
+.DS_Store
