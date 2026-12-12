@@ -1,7 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { InformesTable, type InformeRow } from "./InformesTable";
-import { parseCbvCsv } from "./parseCbvCsv";
 
 type Props = {
   rows: InformeRow[];
@@ -9,9 +8,13 @@ type Props = {
   formatMoney: (value: number) => string;
   /** Informes keeps year filter; Próximos hides it. Default true. */
   showYearFilter?: boolean;
-  /** Próximos-only CSV load button. */
+  /**
+   * Pendientes / Próximos: Descargar → Airbnb pending Excel upload.
+   * Targets SQLite `proximas` only (never Pagado/transactions).
+   */
   showCargar?: boolean;
-  onRowsLoaded?: (rows: InformeRow[]) => void;
+  /** Called with the pending .xlsx; parent posts to /api/proximas. */
+  onPendingFile?: (file: File) => Promise<void>;
 };
 
 const MONTH_NAMES = [
@@ -64,7 +67,7 @@ export function InformesPanel({
   formatMoney,
   showYearFilter = true,
   showCargar = false,
-  onRowsLoaded,
+  onPendingFile,
 }: Props) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -134,19 +137,19 @@ export function InformesPanel({
     setMonthModalOpen(false);
   }
 
-  async function handleCsvFile(file: File | undefined) {
-    if (!file || !onRowsLoaded) return;
+  async function handlePendingFile(file: File | undefined) {
+    if (!file || !onPendingFile) return;
     setCargarBusy(true);
     setCargarError(null);
     try {
-      const text = await file.text();
-      const parsed = parseCbvCsv(text);
-      onRowsLoaded(parsed);
+      await onPendingFile(file);
       clearAllPeriod();
       setQuery("");
     } catch (err: unknown) {
       setCargarError(
-        err instanceof Error ? err.message : "No se pudo leer el CSV",
+        err instanceof Error
+          ? err.message
+          : "No se pudo cargar el Excel pending",
       );
     } finally {
       setCargarBusy(false);
@@ -339,6 +342,7 @@ export function InformesPanel({
                   type="button"
                   className="cargar-btn"
                   disabled={cargarBusy}
+                  title="Excel Airbnb pending (carpeta Descargar) → solo Pendientes / proximas"
                   onClick={() => fileRef.current?.click()}
                 >
                   {cargarBusy ? "Cargando…" : "Cargar"}
@@ -346,9 +350,9 @@ export function InformesPanel({
                 <input
                   ref={fileRef}
                   type="file"
-                  accept=".csv,text/csv"
+                  accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                   hidden
-                  onChange={(e) => void handleCsvFile(e.target.files?.[0])}
+                  onChange={(e) => void handlePendingFile(e.target.files?.[0])}
                 />
               </>
             ) : null}

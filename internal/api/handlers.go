@@ -88,6 +88,63 @@ func (s *Server) UploadCBV(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, uploadResponse{Loadup: loadup, Reservas: reservas})
 }
 
+type proximasUploadResponse struct {
+	Count    int              `json:"count"`
+	FileName string           `json:"fileName"`
+	Proximas []models.Proxima `json:"proximas"`
+}
+
+// ListProximas GET /api/proximas
+func (s *Server) ListProximas(w http.ResponseWriter, r *http.Request) {
+	items, err := s.Store.ListProximas()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "no se pudo listar las próximas")
+		return
+	}
+	writeJSON(w, http.StatusOK, items)
+}
+
+// UploadProximas POST /api/proximas — multipart field "file".
+// Parses Airbnb pending Excel, DELETE all proximas, then INSERT. Never writes reservas/loadups.
+func (s *Server) UploadProximas(w http.ResponseWriter, r *http.Request) {
+	const maxBytes = 20 << 20
+	r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
+	if err := r.ParseMultipartForm(maxBytes); err != nil {
+		writeError(w, http.StatusBadRequest, "archivo demasiado grande o formulario inválido")
+		return
+	}
+	file, header, err := r.FormFile("file")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "falta el archivo (campo file)")
+		return
+	}
+	defer file.Close()
+
+	name := filepath.Base(header.Filename)
+	ext := strings.ToLower(filepath.Ext(name))
+	if ext != ".xlsx" {
+		writeError(w, http.StatusBadRequest, "se espera un archivo Excel (.xlsx) de Airbnb pending")
+		return
+	}
+
+	parsed, err := parser.ParsePending(file)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	proximas, err := s.Store.ReplaceProximas(parsed)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "no se pudo guardar las próximas")
+		return
+	}
+	writeJSON(w, http.StatusCreated, proximasUploadResponse{
+		Count:    len(proximas),
+		FileName: name,
+		Proximas: proximas,
+	})
+}
+
 // Routes registers API routes on mux.
 func (s *Server) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/loadups", func(w http.ResponseWriter, r *http.Request) {
@@ -106,5 +163,15 @@ func (s *Server) Routes(mux *http.ServeMux) {
 			return
 		}
 		s.ListReservas(w, r)
+	})
+	mux.HandleFunc("/api/proximas", func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet:
+			s.ListProximas(w, r)
+		case http.MethodPost:
+			s.UploadProximas(w, r)
+		default:
+			writeError(w, http.StatusMethodNotAllowed, "método no permitido")
+		}
 	})
 }

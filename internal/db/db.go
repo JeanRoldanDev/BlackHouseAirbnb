@@ -33,7 +33,7 @@ func Open(path string) (*Store, error) {
 	return store, nil
 }
 
-// Migrate creates loadups and reservas tables when missing.
+// Migrate creates loadups, reservas, and proximas tables when missing.
 func (s *Store) Migrate() error {
 	const schema = `
 CREATE TABLE IF NOT EXISTS loadups (
@@ -53,6 +53,18 @@ CREATE TABLE IF NOT EXISTS reservas (
 	reservation_number TEXT NOT NULL,
 	amount_paid REAL NOT NULL,
 	FOREIGN KEY (loadup_id) REFERENCES loadups(id)
+);
+
+CREATE TABLE IF NOT EXISTS proximas (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	date TEXT NOT NULL,
+	reservation_code TEXT NOT NULL,
+	guest TEXT NOT NULL,
+	amount REAL NOT NULL,
+	service_fee REAL NOT NULL,
+	cleaning_fee REAL NOT NULL,
+	pet_fee REAL NOT NULL,
+	total REAL NOT NULL
 );
 `
 	if _, err := s.DB.Exec(schema); err != nil {
@@ -184,4 +196,93 @@ func (s *Store) ListReservas() ([]models.Reserva, error) {
 		out = []models.Reserva{}
 	}
 	return out, rows.Err()
+}
+
+// ReplaceProximas deletes every row in proximas, then inserts the pending file rows.
+// Does not touch loadups/reservas (paid / Carga / Pagado data).
+func (s *Store) ReplaceProximas(rows []models.ParsedProxima) ([]models.Proxima, error) {
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return nil, fmt.Errorf("begin tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if _, err := tx.Exec(`DELETE FROM proximas`); err != nil {
+		return nil, fmt.Errorf("delete proximas: %w", err)
+	}
+
+	insert, err := tx.Prepare(
+		`INSERT INTO proximas (date, reservation_code, guest, amount, service_fee, cleaning_fee, pet_fee, total)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("prepare proximas insert: %w", err)
+	}
+	defer insert.Close()
+
+	saved := make([]models.Proxima, 0, len(rows))
+	for _, row := range rows {
+		r, err := insert.Exec(
+			row.Date, row.ReservationCode, row.Guest,
+			row.Amount, row.ServiceFee, row.CleaningFee, row.PetFee, row.Total,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("insert proxima: %w", err)
+		}
+		id, err := r.LastInsertId()
+		if err != nil {
+			return nil, fmt.Errorf("proxima id: %w", err)
+		}
+		saved = append(saved, models.Proxima{
+			ID:              id,
+			Date:            row.Date,
+			ReservationCode: row.ReservationCode,
+			Guest:           row.Guest,
+			Amount:          row.Amount,
+			ServiceFee:      row.ServiceFee,
+			CleaningFee:     row.CleaningFee,
+			PetFee:          row.PetFee,
+			Total:           row.Total,
+		})
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("commit: %w", err)
+	}
+	return saved, nil
+}
+
+// ListProximas returns all pending rows newest-first by date, then id.
+func (s *Store) ListProximas() ([]models.Proxima, error) {
+	rows, err := s.DB.Query(
+		`SELECT id, date, reservation_code, guest, amount, service_fee, cleaning_fee, pet_fee, total
+		 FROM proximas ORDER BY date DESC, id ASC`,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("list proximas: %w", err)
+	}
+	defer rows.Close()
+
+	var out []models.Proxima
+	for rows.Next() {
+		var item models.Proxima
+		if err := rows.Scan(
+			&item.ID, &item.Date, &item.ReservationCode, &item.Guest,
+			&item.Amount, &item.ServiceFee, &item.CleaningFee, &item.PetFee, &item.Total,
+		); err != nil {
+			return nil, fmt.Errorf("scan proxima: %w", err)
+		}
+		out = append(out, item)
+	}
+	if out == nil {
+		out = []models.Proxima{}
+	}
+	return out, rows.Err()
+}
+
+// CountReservas returns the number of paid reservation rows (for isolation checks).
+func (s *Store) CountReservas() (int, error) {
+	var n int
+	err := s.DB.QueryRow(`SELECT COUNT(*) FROM reservas`).Scan(&n)
+	return n, err
 }
