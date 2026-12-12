@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import {
   fetchLoadups,
+  fetchProximas,
   uploadCBV,
+  uploadProximas,
   type Loadup,
+  type Proxima,
 } from "./api";
 import { DesempenoPanel } from "./DesempenoPanel";
 import { Dropzone } from "./Dropzone";
@@ -11,6 +14,23 @@ import { sampleInformes, type InformeRow } from "./InformesTable";
 import { IngresosTable } from "./IngresosTable";
 import { sampleProximos } from "./proximosData";
 import { Sidebar, type IngresosNav } from "./Sidebar";
+
+function proximasToInformes(rows: Proxima[]): InformeRow[] {
+  return rows.map((row) => ({
+    id: row.id,
+    year: Number(row.date.slice(0, 4)) || 0,
+    reservationCode: row.reservationCode,
+    date: row.date,
+    amount: row.amount,
+    serviceFee: row.serviceFee,
+    cleaningFee: row.cleaningFee,
+    petFee: row.petFee,
+    guest: row.guest,
+    total: row.total,
+    transactionType: row.transactionType || "Reserva",
+    status: row.status || "",
+  }));
+}
 
 function formatMoney(value: number): string {
   return new Intl.NumberFormat("es-EC", {
@@ -39,15 +59,43 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [okMessage, setOkMessage] = useState<string | null>(null);
+  const [pendingOk, setPendingOk] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  function selectNav(id: IngresosNav) {
+    setNav(id);
+    setError(null);
+    setOkMessage(null);
+    setPendingOk(null);
+  }
 
   async function refresh() {
     setLoadups(await fetchLoadups());
   }
 
+  async function refreshProximas() {
+    const rows = await fetchProximas();
+    if (rows.length > 0) {
+      setProximosRows(proximasToInformes(rows));
+    }
+  }
+
   useEffect(() => {
     void refresh();
+    void refreshProximas();
   }, []);
+
+  async function handlePendingUpload(file: File) {
+    const result = await uploadProximas(file);
+    setProximosRows(proximasToInformes(result.proximas));
+    const skipNote =
+      result.skipped > 0
+        ? ` · ${result.skipped} omitida(s) de ${result.sheetDataRows} en el archivo`
+        : ` · ${result.sheetDataRows} en el archivo`;
+    setPendingOk(
+      `Pendientes: ${result.count} transacciones desde ${result.fileName}${skipNote} (proximas; Pagado intacto)`,
+    );
+  }
 
   async function handleFile(file: File | undefined) {
     if (!file || busy) return;
@@ -75,7 +123,7 @@ export default function App() {
 
   return (
     <div className="shell">
-      <Sidebar active={nav} onSelect={setNav} />
+      <Sidebar active={nav} onSelect={selectNav} />
 
       <main className="main">
         {nav === "pagado" ? (
@@ -133,11 +181,14 @@ export default function App() {
               <div>
                 <h1>Próximos</h1>
                 <p>
-                  Estadías ya ocurridas cuyo cobro Airbnb aún no ha pagado.
-                  Carga un CSV CBV para reemplazar la tabla.
+                  Pendientes: estadías cuyo cobro Airbnb aún no ha pagado. Usa
+                  Cargar el Excel «Airbnb pending» (desde Descargar) — reemplaza
+                  solo la tabla <code>proximas</code>, nunca Pagado ni Carga.
                 </p>
               </div>
             </header>
+
+            {pendingOk ? <p className="status ok">{pendingOk}</p> : null}
 
             <InformesPanel
               rows={proximosRows}
@@ -145,7 +196,12 @@ export default function App() {
               formatMoney={formatMoney}
               showYearFilter={false}
               showCargar
-              onRowsLoaded={setProximosRows}
+              showTransactionType
+              showStatus
+              onPendingFile={async (file) => {
+                setPendingOk(null);
+                await handlePendingUpload(file);
+              }}
             />
           </div>
         ) : nav === "desempeno" ? (

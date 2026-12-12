@@ -23,6 +23,31 @@ export type UploadResult = {
   reservas: Reserva[];
 };
 
+/** Pending (Próximos / Pendientes) row stored in SQLite `proximas`. */
+export type Proxima = {
+  id: number;
+  date: string;
+  reservationCode: string;
+  guest: string;
+  amount: number;
+  serviceFee: number;
+  cleaningFee: number;
+  petFee: number;
+  total: number;
+  /** Airbnb Tipo: Reserva, Ajuste de resolución, Impuestos de ocupación, … */
+  transactionType: string;
+  /** Airbnb Estado / Status when present. */
+  status: string;
+};
+
+export type ProximasUploadResult = {
+  count: number;
+  skipped: number;
+  sheetDataRows: number;
+  fileName: string;
+  proximas: Proxima[];
+};
+
 const sampleLoadups: Loadup[] = [
   {
     id: 1,
@@ -143,4 +168,40 @@ export async function uploadCBV(file: File): Promise<UploadResult> {
   loadups = [loadup, ...loadups];
   reservas = [...newRows, ...reservas];
   return { loadup, reservas: newRows };
+}
+
+async function readError(res: Response): Promise<string> {
+  try {
+    const body = (await res.json()) as { error?: string };
+    if (body.error) return body.error;
+  } catch {
+    /* ignore */
+  }
+  return `Error HTTP ${res.status}`;
+}
+
+/** List pending rows from SQLite `proximas` (empty array if API offline). */
+export async function fetchProximas(): Promise<Proxima[]> {
+  try {
+    const res = await fetch("/api/proximas");
+    if (!res.ok) throw new Error(await readError(res));
+    return (await res.json()) as Proxima[];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Upload Airbnb pending Excel → DELETE all `proximas` + INSERT rows.
+ * Never writes loadups/reservas (Carga/Pagado).
+ */
+export async function uploadProximas(file: File): Promise<ProximasUploadResult> {
+  if (!file.name.toLowerCase().endsWith(".xlsx")) {
+    throw new Error("se espera un archivo Excel (.xlsx) de Airbnb pending");
+  }
+  const body = new FormData();
+  body.append("file", file);
+  const res = await fetch("/api/proximas", { method: "POST", body });
+  if (!res.ok) throw new Error(await readError(res));
+  return (await res.json()) as ProximasUploadResult;
 }
