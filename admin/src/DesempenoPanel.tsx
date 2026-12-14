@@ -1,66 +1,107 @@
 import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import type { Carga, Transaccion } from "./api";
+import { isPagado, todayISO } from "./pagoSplit";
 
 type Vista = "mensual" | "anual";
 
 type PeriodPoint = {
   key: string;
   label: string;
+  title: string;
   pagado: number;
   proximos: number;
+  carga: number;
 };
 
-/**
- * Mensual abr–dic (9): side-by-side Pagado | Próximos (grouped-ref).
- * nov = tall Pagado; dic = tall Próximos; Y headroom to $1.2K.
- */
-const MONTHLY: PeriodPoint[] = [
-  { key: "abr", label: "abr", pagado: 0, proximos: 0 },
-  { key: "may", label: "may", pagado: 0, proximos: 0 },
-  { key: "jun", label: "jun", pagado: 0, proximos: 0 },
-  { key: "jul", label: "jul", pagado: 0, proximos: 0 },
-  { key: "ago", label: "ago", pagado: 0, proximos: 0 },
-  { key: "sept", label: "sept", pagado: 89, proximos: 0 },
-  { key: "oct", label: "oct", pagado: 0, proximos: 0 },
-  { key: "nov", label: "nov", pagado: 1044.96, proximos: 0 },
-  { key: "dic", label: "dic", pagado: 0, proximos: 1044.96 },
-];
+const MONTHS = [
+  { key: "abr", month: 4, label: "abr", name: "abril" },
+  { key: "may", month: 5, label: "may", name: "mayo" },
+  { key: "jun", month: 6, label: "jun", name: "junio" },
+  { key: "jul", month: 7, label: "jul", name: "julio" },
+  { key: "ago", month: 8, label: "ago", name: "agosto" },
+  { key: "sept", month: 9, label: "sept", name: "septiembre" },
+  { key: "oct", month: 10, label: "oct", name: "octubre" },
+  { key: "nov", month: 11, label: "nov", name: "noviembre" },
+  { key: "dic", month: 12, label: "dic", name: "diciembre" },
+] as const;
 
-const MONTH_TITLE: Record<string, string> = {
-  abr: "abril de 2026",
-  may: "mayo de 2026",
-  jun: "junio de 2026",
-  jul: "julio de 2026",
-  ago: "agosto de 2026",
-  sept: "septiembre de 2026",
-  oct: "octubre de 2026",
-  nov: "noviembre de 2026",
-  dic: "diciembre de 2026",
-};
-
-/** Vista anual: 12 years × Pagado + Próximos. */
-const YEARLY: PeriodPoint[] = [
-  { key: "2015", label: "2015", pagado: 1400, proximos: 700 },
-  { key: "2016", label: "2016", pagado: 1900, proximos: 900 },
-  { key: "2017", label: "2017", pagado: 2300, proximos: 1100 },
-  { key: "2018", label: "2018", pagado: 2700, proximos: 1200 },
-  { key: "2019", label: "2019", pagado: 3100, proximos: 1400 },
-  { key: "2020", label: "2020", pagado: 2100, proximos: 1100 },
-  { key: "2021", label: "2021", pagado: 3600, proximos: 1500 },
-  { key: "2022", label: "2022", pagado: 2900, proximos: 1300 },
-  { key: "2023", label: "2023", pagado: 4200, proximos: 1900 },
-  { key: "2024", label: "2024", pagado: 5400, proximos: 2400 },
-  { key: "2025", label: "2025", pagado: 6300, proximos: 2800 },
-  { key: "2026", label: "2026", pagado: 3200, proximos: 2210 },
-];
-
-function periodTotal(p: PeriodPoint): number {
-  return p.pagado + p.proximos;
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
 }
 
-function periodTooltipTitle(point: PeriodPoint, vista: Vista): string {
-  if (vista === "anual") return `año ${point.label}`;
-  return MONTH_TITLE[point.key] ?? point.label;
+function isoParts(iso: string): { year: number; month: number } | null {
+  const match = /^(\d{4})-(\d{2})/.exec(iso);
+  if (!match) return null;
+  return { year: Number(match[1]), month: Number(match[2]) };
+}
+
+function buildMonthly(
+  transacciones: Transaccion[],
+  cargas: Carga[],
+  year: number,
+  today: string,
+): PeriodPoint[] {
+  return MONTHS.map((month) => {
+    let pagado = 0;
+    let proximos = 0;
+    for (const row of transacciones) {
+      const parts = isoParts(row.fechaInicio);
+      if (!parts || parts.year !== year || parts.month !== month.month) continue;
+      if (isPagado(row, today)) pagado += row.valorPagado;
+      else proximos += row.valorPagado;
+    }
+    const carga = cargas.reduce((sum, item) => {
+      const parts = isoParts(item.fecha);
+      if (!parts || parts.year !== year || parts.month !== month.month) return sum;
+      return sum + item.total;
+    }, 0);
+    return {
+      key: month.key,
+      label: month.label,
+      title: `${month.name} de ${year}`,
+      pagado: round2(pagado),
+      proximos: round2(proximos),
+      carga: round2(carga),
+    };
+  });
+}
+
+function buildYearly(
+  transacciones: Transaccion[],
+  cargas: Carga[],
+  endYear: number,
+  today: string,
+): PeriodPoint[] {
+  const years: PeriodPoint[] = [];
+  for (let year = endYear - 11; year <= endYear; year++) {
+    let pagado = 0;
+    let proximos = 0;
+    for (const row of transacciones) {
+      const parts = isoParts(row.fechaInicio);
+      if (!parts || parts.year !== year) continue;
+      if (isPagado(row, today)) pagado += row.valorPagado;
+      else proximos += row.valorPagado;
+    }
+    const carga = cargas.reduce((sum, item) => {
+      const parts = isoParts(item.fecha);
+      if (!parts || parts.year !== year) return sum;
+      return sum + item.total;
+    }, 0);
+    years.push({
+      key: String(year),
+      label: String(year),
+      title: `año ${year}`,
+      pagado: round2(pagado),
+      proximos: round2(proximos),
+      carga: round2(carga),
+    });
+  }
+  return years;
+}
+
+function periodTotal(p: PeriodPoint): number {
+  return round2(p.pagado + p.proximos);
 }
 
 function formatAxisUsd(n: number): string {
@@ -81,44 +122,6 @@ function formatMoneyUsd(n: number, withCode = false): string {
   }).format(n);
   return withCode ? `${amount} USD` : amount;
 }
-
-const DECEMBER_SUMMARY = {
-  periodLabel: "diciembre de 2026",
-  pagado: 0,
-  proximos: 653.65,
-  carga: 590,
-} as const;
-
-const SUMMARY_COLUMNS = [
-  {
-    key: "pagado",
-    label: "Pagado",
-    amount: DECEMBER_SUMMARY.pagado,
-    withCode: true,
-    dot: "solid" as const,
-  },
-  {
-    key: "proximos",
-    label: "Próximos",
-    amount: DECEMBER_SUMMARY.proximos,
-    withCode: false,
-    dot: "outline" as const,
-  },
-  {
-    key: "total",
-    label: "Total",
-    amount: DECEMBER_SUMMARY.pagado + DECEMBER_SUMMARY.proximos,
-    withCode: true,
-    dot: null,
-  },
-  {
-    key: "carga",
-    label: "Carga",
-    amount: DECEMBER_SUMMARY.carga,
-    withCode: false,
-    dot: null,
-  },
-] as const;
 
 const Y_AXIS_HEADROOM = 1.14;
 
@@ -141,14 +144,33 @@ type TipState = {
   y: number;
 };
 
-export function DesempenoPanel() {
+type Props = {
+  transacciones: Transaccion[];
+  cargas: Carga[];
+};
+
+export function DesempenoPanel({ transacciones, cargas }: Props) {
+  const today = todayISO();
+  const year = Number(today.slice(0, 4));
+  const month = Number(today.slice(5, 7));
+  const currentMonthKey =
+    MONTHS.find((item) => item.month === month)?.key ?? "dic";
+
   const [vista, setVista] = useState<Vista>("mensual");
   const [vistaOpen, setVistaOpen] = useState(false);
-  const [selectedKey, setSelectedKey] = useState("dic");
+  const [selectedKey, setSelectedKey] = useState<string>(currentMonthKey);
   const [tip, setTip] = useState<TipState | null>(null);
   const chartPlotRef = useRef<HTMLDivElement | null>(null);
 
-  const series = vista === "mensual" ? MONTHLY : YEARLY;
+  const monthly = useMemo(
+    () => buildMonthly(transacciones, cargas, year, today),
+    [transacciones, cargas, year, today],
+  );
+  const yearly = useMemo(
+    () => buildYearly(transacciones, cargas, year, today),
+    [transacciones, cargas, year, today],
+  );
+  const series = vista === "mensual" ? monthly : yearly;
   const maxValue = useMemo(
     () => Math.max(1, ...series.flatMap((p) => [p.pagado, p.proximos])),
     [series],
@@ -235,7 +257,7 @@ export function DesempenoPanel() {
                       aria-selected={vista === "mensual"}
                       onClick={() => {
                         setVista("mensual");
-                        setSelectedKey("dic");
+                        setSelectedKey(currentMonthKey);
                         setVistaOpen(false);
                         setTip(null);
                       }}
@@ -250,7 +272,7 @@ export function DesempenoPanel() {
                       aria-selected={vista === "anual"}
                       onClick={() => {
                         setVista("anual");
-                        setSelectedKey("2026");
+                        setSelectedKey(String(year));
                         setVistaOpen(false);
                         setTip(null);
                       }}
@@ -371,7 +393,7 @@ export function DesempenoPanel() {
               style={{ left: tip.x, top: tip.y }}
             >
               <div className="income-tooltip-title">
-                {periodTooltipTitle(tip.point, vista)}
+                {tip.point.title}
               </div>
               <div className="income-tooltip-row">
                 <span className="income-tooltip-label">
@@ -411,10 +433,39 @@ export function DesempenoPanel() {
         aria-labelledby="desempeno-summary-title"
       >
         <h2 id="desempeno-summary-title" className="desempeno-summary-period">
-          {DECEMBER_SUMMARY.periodLabel}
+          {selected.title}
         </h2>
         <div className="desempeno-summary-metrics">
-          {SUMMARY_COLUMNS.map((col) => (
+          {[
+            {
+              key: "pagado",
+              label: "Pagado",
+              amount: selected.pagado,
+              withCode: true,
+              dot: "solid" as const,
+            },
+            {
+              key: "proximos",
+              label: "Próximos",
+              amount: selected.proximos,
+              withCode: false,
+              dot: "outline" as const,
+            },
+            {
+              key: "total",
+              label: "Total",
+              amount: periodTotal(selected),
+              withCode: true,
+              dot: null,
+            },
+            {
+              key: "carga",
+              label: "Carga",
+              amount: selected.carga,
+              withCode: false,
+              dot: null,
+            },
+          ].map((col) => (
             <div
               key={col.key}
               className="desempeno-summary-metric"

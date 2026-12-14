@@ -629,6 +629,40 @@ th.num {
   text-align: right;
 }
 
+td.num.is-pago {
+  font-weight: 700;
+}
+
+td.num.is-service {
+  color: #dc2626;
+  font-weight: 700;
+}
+
+td.num.is-ingreso {
+  color: #166534;
+  background: transparent;
+  font-weight: 700;
+}
+
+tr.is-resolution > td,
+tr.is-resolution > td.is-cleaning,
+tr.is-resolution > td.is-pet {
+  background: #fef9c3;
+}
+
+td.num.is-cleaning,
+td.num.is-pet {
+  background: #dcfce7;
+}
+
+td.num.is-cleaning {
+  font-weight: 400;
+}
+
+td.num.is-pet {
+  font-weight: 400;
+}
+
 .empty {
   color: var(--muted);
   padding: 1.1rem 0.2rem 1.25rem;

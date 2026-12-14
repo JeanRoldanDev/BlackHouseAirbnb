@@ -1,7 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { InformesTable, type InformeRow } from "./InformesTable";
-import { parseCbvCsv } from "./parseCbvCsv";
 
 type Props = {
   rows: InformeRow[];
@@ -11,7 +10,7 @@ type Props = {
   showYearFilter?: boolean;
   /** Próximos-only CSV load button. */
   showCargar?: boolean;
-  onRowsLoaded?: (rows: InformeRow[]) => void;
+  onUploadCsv?: (file: File) => Promise<void>;
 };
 
 const MONTH_NAMES = [
@@ -64,7 +63,7 @@ export function InformesPanel({
   formatMoney,
   showYearFilter = true,
   showCargar = false,
-  onRowsLoaded,
+  onUploadCsv,
 }: Props) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -135,13 +134,11 @@ export function InformesPanel({
   }
 
   async function handleCsvFile(file: File | undefined) {
-    if (!file || !onRowsLoaded) return;
+    if (!file || !onUploadCsv) return;
     setCargarBusy(true);
     setCargarError(null);
     try {
-      const text = await file.text();
-      const parsed = parseCbvCsv(text);
-      onRowsLoaded(parsed);
+      await onUploadCsv(file);
       clearAllPeriod();
       setQuery("");
     } catch (err: unknown) {
