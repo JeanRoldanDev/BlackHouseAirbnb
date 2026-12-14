@@ -258,8 +258,17 @@ func parseRow(row []string, m colMap) (Row, bool, error) {
 			out.FechaSalida = start.AddDate(0, 0, nights).Format("2006-01-02")
 		}
 	}
+	// Amount wins when it has a value. An empty Amount falls back to Total
+	// or Paid out so a blank host-amount cell does not become zero.
+	amountRaw := ""
 	if m.amount >= 0 {
-		out.ValorPagado, err = parseAmount(cell(row, m.amount))
+		amountRaw = cell(row, m.amount)
+	}
+	if amountRaw == "" && m.total >= 0 {
+		amountRaw = cell(row, m.total)
+	}
+	if amountRaw != "" {
+		out.ValorPagado, err = parseAmount(amountRaw)
 		if err != nil {
 			return Row{}, false, fmt.Errorf("valor pagado inválido")
 		}

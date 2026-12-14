@@ -223,3 +223,38 @@ HMD,11/03/2026,15
 		t.Fatalf("después del csv inválido = %+v, want HMD", kept)
 	}
 }
+
+func TestReemplazarProximosUsesTotalWhenAmountIsEmpty(t *testing.T) {
+	svc := newTestService(t)
+
+	got, err := svc.ReemplazarProximos(strings.NewReader(`Código de confirmación,Fecha de inicio,Monto,Total
+HME,12/01/2026,,40.50
+HMF,12/02/2026,10,99
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	byCode := map[string]float64{}
+	for _, row := range got.Proximos {
+		byCode[row.CodigoReserva] = row.ValorPagado
+		if math.Abs(row.Total-row.ValorPagado) > 0.001 {
+			t.Fatalf("%s total %v, want the host amount %v", row.CodigoReserva, row.Total, row.ValorPagado)
+		}
+	}
+	if math.Abs(byCode["HME"]-40.50) > 0.001 {
+		t.Fatalf("HME = %v, want 40.50 from Total because Monto is empty", byCode["HME"])
+	}
+	if math.Abs(byCode["HMF"]-10) > 0.001 {
+		t.Fatalf("HMF = %v, want 10 from Monto, not Total 99", byCode["HMF"])
+	}
+
+	paidOut, err := svc.ReemplazarProximos(strings.NewReader(`Código de confirmación,Fecha de inicio,Amount,Paid out
+HMG,12/03/2026,,15.25
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(paidOut.Proximos) != 1 || math.Abs(paidOut.Proximos[0].ValorPagado-15.25) > 0.001 {
+		t.Fatalf("HMG = %+v, want 15.25 from Paid out", paidOut.Proximos)
+	}
+}
