@@ -33,14 +33,14 @@ export function Dropzone({ busy, inputRef, onDrop, onFile }: Props) {
       <input
         ref={inputRef}
         type="file"
-        accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        accept=".csv,text/csv"
         disabled={busy}
         onChange={(e) => onFile(e.target.files?.[0])}
       />
       <div className="dropzone-copy">
-        <strong>{busy ? "Procesando CBV…" : "Suelta el Excel CBV aquí"}</strong>
+        <strong>{busy ? "Procesando CBV…" : "Suelta el CSV CBV aquí"}</strong>
         <span>
-          O haz clic para elegir el .xlsx. Arrastrar o seleccionar usan el mismo
+          O haz clic para elegir el .csv. Arrastrar o seleccionar usan el mismo
           flujo.
         </span>
         <span className="dropzone-cta">{busy ? "Leyendo…" : "Elegir archivo"}</span>

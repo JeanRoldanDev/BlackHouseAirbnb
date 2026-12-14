@@ -1,15 +1,19 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import {
-  fetchLoadups,
-  uploadCBV,
-  type Loadup,
+  fetchCargas,
+  fetchProximos,
+  fetchTransacciones,
+  uploadCSV,
+  uploadProximosCSV,
+  type Carga,
+  type Transaccion,
 } from "./api";
 import { DesempenoPanel } from "./DesempenoPanel";
 import { Dropzone } from "./Dropzone";
 import { InformesPanel } from "./InformesPanel";
-import { sampleInformes, type InformeRow } from "./InformesTable";
+import { type InformeRow } from "./InformesTable";
 import { IngresosTable } from "./IngresosTable";
-import { sampleProximos } from "./proximosData";
+import { isPagado } from "./pagoSplit";
 import { Sidebar, type IngresosNav } from "./Sidebar";
 
 function formatMoney(value: number): string {
@@ -32,46 +36,98 @@ function formatDay(isoDate: string): string {
   }).format(date);
 }
 
+function toInforme(row: Transaccion): InformeRow {
+  const year = Number(row.fechaInicio.slice(0, 4));
+  return {
+    id: row.id,
+    year: Number.isFinite(year) ? year : 0,
+    reservationCode: row.codigoReserva,
+    type: row.type,
+    date: row.fechaInicio,
+    checkoutDate: row.fechaSalida,
+    amount: row.valorPagado,
+    serviceFee: row.tarifaServicio,
+    cleaningFee: row.tarifaLimpieza,
+    petFee: row.tarifaMascota,
+    gross: row.ingresosBrutos,
+    guest: row.huesped || "—",
+    total: row.total,
+  };
+}
+
 export default function App() {
   const [nav, setNav] = useState<IngresosNav>("pagado");
-  const [loadups, setLoadups] = useState<Loadup[]>([]);
-  const [proximosRows, setProximosRows] = useState<InformeRow[]>(sampleProximos);
+  const [cargas, setCargas] = useState<Carga[]>([]);
+  const [transacciones, setTransacciones] = useState<Transaccion[]>([]);
+  const [proximos, setProximos] = useState<Transaccion[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [okMessage, setOkMessage] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   async function refresh() {
-    setLoadups(await fetchLoadups());
+    const [nextCargas, nextTransacciones, nextProximos] = await Promise.all([
+      fetchCargas(),
+      fetchTransacciones(),
+      fetchProximos(),
+    ]);
+    setCargas(nextCargas);
+    setTransacciones(nextTransacciones);
+    setProximos(nextProximos);
   }
 
   useEffect(() => {
-    void refresh();
+    void refresh().catch((err: unknown) => {
+      setError(err instanceof Error ? err.message : "No se pudo leer el servidor");
+    });
   }, []);
 
-  async function handleFile(file: File | undefined) {
-    if (!file || busy) return;
+  async function upload(file: File) {
     setBusy(true);
     setError(null);
     setOkMessage(null);
     try {
-      const result = await uploadCBV(file);
+      const result = await uploadCSV(file);
+      const omitted =
+        result.omitidas > 0 ? ` · ${result.omitidas} ya existían` : "";
       setOkMessage(
-        `Grupo cargado: ${result.loadup.reservationCount} reservas · cobro ${formatDay(result.loadup.paymentDate)} · ${formatMoney(result.loadup.fileTotal)}`,
+        `Carga registrada: ${result.carga.numeroReservas} reservas nuevas · ${formatDay(result.carga.fecha)} · ${formatMoney(result.carga.total)}${omitted}`,
       );
       await refresh();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Error al subir el archivo");
+      const message = err instanceof Error ? err.message : "Error al subir el archivo";
+      setError(message);
+      throw new Error(message);
     } finally {
       setBusy(false);
       if (inputRef.current) inputRef.current.value = "";
     }
   }
 
+  async function uploadProximos(file: File) {
+    setError(null);
+    try {
+      await uploadProximosCSV(file);
+      await refresh();
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Error al subir el archivo";
+      throw new Error(message);
+    }
+  }
+
+  function handleFile(file: File | undefined) {
+    if (!file || busy) return;
+    void upload(file).catch(() => {
+      /* el mensaje ya quedó en error */
+    });
+  }
+
   function onDrop(e: DragEvent<HTMLElement>) {
     e.preventDefault();
     void handleFile(e.dataTransfer.files?.[0]);
   }
+
+  const pagadas = transacciones.filter((row) => isPagado(row));
 
   return (
     <div className="shell">
@@ -83,9 +139,9 @@ export default function App() {
             <header className="page-head">
               <h1>Carga</h1>
               <p>
-                Cada fila de Ingresos es un grupo de cobro (una carga CBV):
-                cantidad de reservas del archivo, fecha en que se recibió el
-                pago y total del grupo. Datos de ejemplo en el navegador.
+                Cada fila es una carga del CSV: reservas nuevas, la fecha de
+                hoy y el total de esas filas. Si el código de reserva ya
+                existe, esa transacción no se vuelve a guardar.
               </p>
             </header>
 
@@ -102,10 +158,10 @@ export default function App() {
             <section className="block" aria-labelledby="ingresos-title">
               <div className="block-head">
                 <h2 id="ingresos-title">Ingresos</h2>
-                <span>{loadups.length} grupos</span>
+                <span>{cargas.length} grupos</span>
               </div>
               <IngresosTable
-                groups={loadups}
+                groups={cargas}
                 formatDay={formatDay}
                 formatMoney={formatMoney}
               />
@@ -116,13 +172,13 @@ export default function App() {
             <header className="page-head">
               <h1>Pagado</h1>
               <p>
-                Detalle por reserva con tarifas y total. Datos de ejemplo en el
-                navegador.
+                Reservas cuya estadía ya cerró: la fecha de salida es hoy o
+                anterior.
               </p>
             </header>
 
             <InformesPanel
-              rows={sampleInformes}
+              rows={pagadas.map(toInforme)}
               formatDay={formatDay}
               formatMoney={formatMoney}
             />
@@ -133,23 +189,23 @@ export default function App() {
               <div>
                 <h1>Próximos</h1>
                 <p>
-                  Estadías ya ocurridas cuyo cobro Airbnb aún no ha pagado.
-                  Carga un CSV CBV para reemplazar la tabla.
+                  Reservas que aún no cierran: la salida es posterior a hoy, o
+                  no hay fecha de salida.
                 </p>
               </div>
             </header>
 
             <InformesPanel
-              rows={proximosRows}
+              rows={proximos.map(toInforme)}
               formatDay={formatDay}
               formatMoney={formatMoney}
               showYearFilter={false}
               showCargar
-              onRowsLoaded={setProximosRows}
+              onUploadCsv={uploadProximos}
             />
           </div>
         ) : nav === "desempeno" ? (
-          <DesempenoPanel />
+          <DesempenoPanel transacciones={transacciones} cargas={cargas} />
         ) : (
           <div className="placeholder">
             <h1>Carga</h1>

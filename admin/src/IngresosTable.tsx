@@ -1,7 +1,7 @@
-import type { Loadup } from "./api";
+import type { Carga } from "./api";
 
 type Props = {
-  groups: Loadup[];
+  groups: Carga[];
   formatDay: (isoDate: string) => string;
   formatMoney: (value: number) => string;
 };
@@ -10,8 +10,8 @@ export function IngresosTable({ groups, formatDay, formatMoney }: Props) {
   if (groups.length === 0) {
     return (
       <p className="empty">
-        Aún no hay grupos de cobro. Cada carga CBV aparece aquí como una fila:
-        cantidad de reservas, fecha de cobro y total del grupo.
+        Aún no hay cargas. Sube un CSV para registrar reservas nuevas, la fecha
+        de hoy y el total.
       </p>
     );
   }
@@ -29,9 +29,9 @@ export function IngresosTable({ groups, formatDay, formatMoney }: Props) {
         <tbody>
           {groups.map((row) => (
             <tr key={row.id}>
-              <td>{row.reservationCount}</td>
-              <td>{formatDay(row.paymentDate)}</td>
-              <td className="num">{formatMoney(row.fileTotal)}</td>
+              <td>{row.numeroReservas}</td>
+              <td>{formatDay(row.fecha)}</td>
+              <td className="num">{formatMoney(row.total)}</td>
             </tr>
           ))}
         </tbody>

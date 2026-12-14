@@ -13,5 +13,8 @@ export default defineConfig({
       protocol: "ws",
       clientPort: 5173,
     },
+    proxy: {
+      "/api": "http://127.0.0.1:8080",
+    },
   },
 });
