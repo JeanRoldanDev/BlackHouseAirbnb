@@ -758,13 +758,6 @@ td.num.is-pet {
   letter-spacing: -0.02em;
 }
 
-.desempeno-card-tools {
-  display: flex;
-  gap: 0.55rem;
-  flex-shrink: 0;
-  padding-top: 0.1rem;
-}
-
 .vista-wrap {
   position: relative;
 }
@@ -886,11 +879,7 @@ td.num.is-pet {
   padding-top: 0.55rem;
   /* FIXED 57.14px bars — never thin, NEVER chart scroll; container expands */
   --income-bar-width: 57.14px;
-  --income-bar-gap: 6px;
-  --income-pair-width: calc(
-    var(--income-bar-width) * 2 + var(--income-bar-gap)
-  );
-  /* Single-bar months: ~bar width (ref 2x→~61 CSS pitch); dual uses pair */
+  /* One bar per month, ~bar width (ref 2x→~61 CSS pitch) */
   --income-col-width: 60px;
   --income-bar-radius: 13px;
   overflow: visible;
@@ -950,31 +939,21 @@ td.num.is-pet {
   position: relative;
 }
 
-/* Dual series: widen column to fit Pagado|Próximos pair @ 57.14 each */
-.income-bar-col.has-pair {
-  width: var(--income-pair-width);
-}
-
-/* Side-by-side: Pagado behind (overlap left) | Próximos front @ 57.14px */
+/* One slot per month: both series share the same bar, larger behind. */
 .income-bar-track {
+  position: relative;
   flex: 1;
-  width: var(--income-pair-width);
-  display: flex;
-  flex-direction: row;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 0;
+  width: var(--income-bar-width);
   min-height: 0;
   isolation: isolate;
 }
 
 /*
  * FIXED 57.14px — never shrink.
- * Pagado behind (z-index 1); Próximos in front (z-index 2).
+ * is-back is the larger series; is-front is the smaller one.
  */
 .income-bar {
   display: block;
-  flex: 0 0 var(--income-bar-width);
   width: var(--income-bar-width);
   min-width: var(--income-bar-width);
   max-width: var(--income-bar-width);
@@ -982,12 +961,21 @@ td.num.is-pet {
   border: 0;
   border-radius: 13px 13px 0 0;
   overflow: hidden;
-  position: relative;
-  align-self: flex-end;
+  position: absolute;
+  left: 0;
+  bottom: 0;
   transition:
     height 0.35s ease,
     box-shadow 0.2s ease,
     background 0.2s ease;
+}
+
+.income-bar.is-back {
+  z-index: 1;
+}
+
+.income-bar.is-front {
+  z-index: 2;
 }
 
 /* Hide zero series so a lone Pagado/Próximos bar centers on the month (ref). */
@@ -995,9 +983,8 @@ td.num.is-pet {
   display: none;
 }
 
-/* Pagado: magenta → coral — ALWAYS behind */
+/* Pagado: magenta → coral */
 .income-bar.is-pagado {
-  z-index: 1;
   background: linear-gradient(
     to top,
     #b23c99 0%,
@@ -1009,14 +996,8 @@ td.num.is-pet {
   );
 }
 
-/* When both series show: Pagado tucks slightly under Próximos */
-.income-bar-col.has-pair .income-bar.is-pagado {
-  margin-right: -10px;
-}
-
 /* Próximos: pale + 1px pink outline (never double-ring) */
 .income-bar.is-proximos {
-  z-index: 2;
   background: #f7e7f5;
   box-shadow: inset 0 0 0 1px #e11d74;
 }
@@ -1159,7 +1140,7 @@ td.num.is-pet {
 
 .desempeno-summary-metrics {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1.25rem 1.25rem;
 }
 

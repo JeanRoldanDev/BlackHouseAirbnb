@@ -87,7 +87,7 @@ function buildYearly(
   today: string,
 ): PeriodPoint[] {
   const years: PeriodPoint[] = [];
-  for (let year = endYear - 11; year <= endYear; year++) {
+  for (let year = endYear - 8; year <= endYear; year++) {
     const pagado = sumValor(
       transacciones.filter((row) => inPeriod(row, year) && isPagado(row, today)),
     );
@@ -248,7 +248,7 @@ export function DesempenoPanel({ transacciones, proximos, cargas }: Props) {
       <header className="desempeno-top">
         <h1>Desempeño</h1>
         <div className="desempeno-icon-row" aria-hidden>
-          <button type="button" className="desempeno-icon-btn" tabIndex={-1}>
+          <button type="button" className="desempeno-icon-btn" tabIndex={-1} aria-label="Descargar">
             <svg viewBox="0 0 24 24" width="18" height="18">
               <path
                 d="M12 5v10M8 11l4 4 4-4M5 19h14"
@@ -257,18 +257,6 @@ export function DesempenoPanel({ transacciones, proximos, cargas }: Props) {
                 strokeWidth="1.8"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-              />
-            </svg>
-          </button>
-          <button type="button" className="desempeno-icon-btn" tabIndex={-1}>
-            <svg viewBox="0 0 24 24" width="18" height="18">
-              <circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" strokeWidth="1.8" />
-              <path
-                d="M12 9v3.2M12 15.2h.01"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
               />
             </svg>
           </button>
@@ -326,27 +314,6 @@ export function DesempenoPanel({ transacciones, proximos, cargas }: Props) {
               ) : null}
             </div>
           </div>
-          <div className="desempeno-card-tools" aria-hidden>
-            <button type="button" className="desempeno-icon-btn" tabIndex={-1}>
-              <svg viewBox="0 0 24 24" width="18" height="18">
-                <rect x="4" y="4" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
-                <rect x="13" y="4" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
-                <rect x="4" y="13" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
-                <rect x="13" y="13" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
-              </svg>
-            </button>
-            <button type="button" className="desempeno-icon-btn" tabIndex={-1}>
-              <svg viewBox="0 0 24 24" width="18" height="18">
-                <path
-                  d="M4 8h11M15 8a2.2 2.2 0 1 0 4.4 0A2.2 2.2 0 0 0 15 8M4 16h7M11 16a2.2 2.2 0 1 0 4.4 0A2.2 2.2 0 0 0 11 16M20 16h-4.6"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </button>
-          </div>
         </div>
 
         <div
@@ -368,17 +335,12 @@ export function DesempenoPanel({ transacciones, proximos, cargas }: Props) {
                   const active = point.key === selected.key;
                   const pagadoH = barHeightPct(point.pagado, chartMax);
                   const proximosH = barHeightPct(point.proximos, chartMax);
-                  const hasPair = pagadoH > 0 && proximosH > 0;
+                  const pagadoBehind = point.pagado >= point.proximos;
                   return (
                     <button
                       key={point.key}
                       type="button"
-                      className={`income-bar-col${active ? " is-active" : ""}${hasPair ? " has-pair" : ""}`}
-                      style={{
-                        width: hasPair
-                          ? "var(--income-pair-width)"
-                          : "var(--income-col-width)",
-                      }}
+                      className={`income-bar-col${active ? " is-active" : ""}`}
                       onClick={() => setSelectedKey(point.key)}
                       onMouseEnter={() => tipAtChartBottomCenter(point)}
                       onMouseMove={(e) =>
@@ -390,22 +352,15 @@ export function DesempenoPanel({ transacciones, proximos, cargas }: Props) {
                       aria-pressed={active}
                       aria-label={`${point.label}: Pagado ${formatMoneyUsd(point.pagado)}, Próximos ${formatMoneyUsd(point.proximos, true)}, Total ${formatMoneyUsd(periodTotal(point), true)}`}
                     >
-                      <span
-                        className="income-bar-track"
-                        style={{
-                          width: hasPair
-                            ? "var(--income-pair-width)"
-                            : "var(--income-bar-width)",
-                        }}
-                      >
-                        {/* Pagado behind (z-index 1); Próximos in front (z-index 2) */}
+                      <span className="income-bar-track">
+                        {/* Larger series behind; smaller series in front. */}
                         <span
-                          className={`income-bar is-pagado${active ? " is-selected" : ""}${pagadoH <= 0 ? " is-empty" : ""}`}
+                          className={`income-bar is-pagado${pagadoBehind ? " is-back" : " is-front"}${active ? " is-selected" : ""}${pagadoH <= 0 ? " is-empty" : ""}`}
                           style={pagadoH > 0 ? { height: `${pagadoH}%` } : undefined}
                           aria-hidden
                         />
                         <span
-                          className={`income-bar is-proximos${active ? " is-selected" : ""}${proximosH <= 0 ? " is-empty" : ""}`}
+                          className={`income-bar is-proximos${pagadoBehind ? " is-front" : " is-back"}${active ? " is-selected" : ""}${proximosH <= 0 ? " is-empty" : ""}`}
                           style={proximosH > 0 ? { height: `${proximosH}%` } : undefined}
                           aria-hidden
                         />
@@ -498,13 +453,6 @@ export function DesempenoPanel({ transacciones, proximos, cargas }: Props) {
               label: "Total",
               amount: periodTotal(selected),
               withCode: true,
-              dot: null,
-            },
-            {
-              key: "carga",
-              label: "Carga",
-              amount: selected.carga,
-              withCode: false,
               dot: null,
             },
           ].map((col) => (
