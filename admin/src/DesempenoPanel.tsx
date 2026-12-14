@@ -36,21 +36,33 @@ function isoParts(iso: string): { year: number; month: number } | null {
   return { year: Number(match[1]), month: Number(match[2]) };
 }
 
+function inPeriod(row: Transaccion, year: number, month?: number): boolean {
+  const parts = isoParts(row.fechaInicio);
+  if (!parts || parts.year !== year) return false;
+  if (month !== undefined && parts.month !== month) return false;
+  return true;
+}
+
+function sumValor(rows: Transaccion[]): number {
+  return rows.reduce((sum, row) => sum + row.valorPagado, 0);
+}
+
 function buildMonthly(
   transacciones: Transaccion[],
+  proximosRows: Transaccion[],
   cargas: Carga[],
   year: number,
   today: string,
 ): PeriodPoint[] {
   return MONTHS.map((month) => {
-    let pagado = 0;
-    let proximos = 0;
-    for (const row of transacciones) {
-      const parts = isoParts(row.fechaInicio);
-      if (!parts || parts.year !== year || parts.month !== month.month) continue;
-      if (isPagado(row, today)) pagado += row.valorPagado;
-      else proximos += row.valorPagado;
-    }
+    const pagado = sumValor(
+      transacciones.filter(
+        (row) => inPeriod(row, year, month.month) && isPagado(row, today),
+      ),
+    );
+    const proximos = sumValor(
+      proximosRows.filter((row) => inPeriod(row, year, month.month)),
+    );
     const carga = cargas.reduce((sum, item) => {
       const parts = isoParts(item.fecha);
       if (!parts || parts.year !== year || parts.month !== month.month) return sum;
@@ -69,20 +81,17 @@ function buildMonthly(
 
 function buildYearly(
   transacciones: Transaccion[],
+  proximosRows: Transaccion[],
   cargas: Carga[],
   endYear: number,
   today: string,
 ): PeriodPoint[] {
   const years: PeriodPoint[] = [];
   for (let year = endYear - 11; year <= endYear; year++) {
-    let pagado = 0;
-    let proximos = 0;
-    for (const row of transacciones) {
-      const parts = isoParts(row.fechaInicio);
-      if (!parts || parts.year !== year) continue;
-      if (isPagado(row, today)) pagado += row.valorPagado;
-      else proximos += row.valorPagado;
-    }
+    const pagado = sumValor(
+      transacciones.filter((row) => inPeriod(row, year) && isPagado(row, today)),
+    );
+    const proximos = sumValor(proximosRows.filter((row) => inPeriod(row, year)));
     const carga = cargas.reduce((sum, item) => {
       const parts = isoParts(item.fecha);
       if (!parts || parts.year !== year) return sum;
@@ -104,21 +113,32 @@ function periodTotal(p: PeriodPoint): number {
   return round2(p.pagado + p.proximos);
 }
 
+type BarRow = { row: Transaccion; paid: boolean; key: string };
+
 function transactionsForBar(
   transacciones: Transaccion[],
+  proximosRows: Transaccion[],
   vista: Vista,
   selectedKey: string,
   year: number,
-): Transaccion[] {
+  today: string,
+): BarRow[] {
   const month = MONTHS.find((item) => item.key === selectedKey)?.month;
-  return transacciones
-    .filter((row) => {
-      const parts = isoParts(row.fechaInicio);
-      if (!parts) return false;
-      if (vista === "anual") return parts.year === Number(selectedKey);
-      return parts.year === year && parts.month === month;
-    })
-    .sort((a, b) => a.fechaInicio.localeCompare(b.fechaInicio));
+  const match = (row: Transaccion) => {
+    const parts = isoParts(row.fechaInicio);
+    if (!parts) return false;
+    if (vista === "anual") return parts.year === Number(selectedKey);
+    return parts.year === year && parts.month === month;
+  };
+  const paid = transacciones
+    .filter((row) => match(row) && isPagado(row, today))
+    .map((row) => ({ row, paid: true, key: `pagado-${row.id}` }));
+  const upcoming = proximosRows
+    .filter(match)
+    .map((row) => ({ row, paid: false, key: `proximos-${row.id}` }));
+  return [...paid, ...upcoming].sort((a, b) =>
+    a.row.fechaInicio.localeCompare(b.row.fechaInicio),
+  );
 }
 
 function formatAxisUsd(n: number): string {
@@ -163,10 +183,11 @@ type TipState = {
 
 type Props = {
   transacciones: Transaccion[];
+  proximos: Transaccion[];
   cargas: Carga[];
 };
 
-export function DesempenoPanel({ transacciones, cargas }: Props) {
+export function DesempenoPanel({ transacciones, proximos, cargas }: Props) {
   const today = todayISO();
   const year = Number(today.slice(0, 4));
   const month = Number(today.slice(5, 7));
@@ -180,12 +201,12 @@ export function DesempenoPanel({ transacciones, cargas }: Props) {
   const chartPlotRef = useRef<HTMLDivElement | null>(null);
 
   const monthly = useMemo(
-    () => buildMonthly(transacciones, cargas, year, today),
-    [transacciones, cargas, year, today],
+    () => buildMonthly(transacciones, proximos, cargas, year, today),
+    [transacciones, proximos, cargas, year, today],
   );
   const yearly = useMemo(
-    () => buildYearly(transacciones, cargas, year, today),
-    [transacciones, cargas, year, today],
+    () => buildYearly(transacciones, proximos, cargas, year, today),
+    [transacciones, proximos, cargas, year, today],
   );
   const series = vista === "mensual" ? monthly : yearly;
   const maxValue = useMemo(
@@ -198,8 +219,8 @@ export function DesempenoPanel({ transacciones, cargas }: Props) {
   const selected =
     series.find((p) => p.key === selectedKey) ?? series[series.length - 1]!;
   const selectedRows = useMemo(
-    () => transactionsForBar(transacciones, vista, selected.key, year),
-    [transacciones, vista, selected.key, year],
+    () => transactionsForBar(transacciones, proximos, vista, selected.key, year, today),
+    [transacciones, proximos, vista, selected.key, year, today],
   );
 
   /** Tip ORIGINATES at chart plot bottom-center, then follows mouse.
@@ -523,10 +544,9 @@ export function DesempenoPanel({ transacciones, cargas }: Props) {
           </p>
         ) : (
           <ul className="desempeno-month-list">
-            {selectedRows.map((row) => {
-              const paid = isPagado(row, today);
+            {selectedRows.map(({ row, paid, key }) => {
               return (
-                <li key={row.id}>
+                <li key={key}>
                   <div>
                     <strong>{row.huesped || "—"}</strong>
                     <span>

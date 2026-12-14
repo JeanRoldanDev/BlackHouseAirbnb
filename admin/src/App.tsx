@@ -205,7 +205,11 @@ export default function App() {
             />
           </div>
         ) : nav === "desempeno" ? (
-          <DesempenoPanel transacciones={transacciones} cargas={cargas} />
+          <DesempenoPanel
+            transacciones={transacciones}
+            proximos={proximos}
+            cargas={cargas}
+          />
         ) : (
           <div className="placeholder">
             <h1>Carga</h1>
