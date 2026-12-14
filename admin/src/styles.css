@@ -1204,6 +1204,88 @@ td.num.is-pet {
   border: 2px solid #e11d74;
 }
 
+.desempeno-month-card {
+  margin-top: 1.15rem;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 1.1rem;
+  padding: 1.35rem 1.5rem 1.15rem;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 4%);
+}
+
+.desempeno-month-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.85rem;
+}
+
+.desempeno-month-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.desempeno-month-head span,
+.desempeno-month-empty {
+  color: #717171;
+  font-size: 0.92rem;
+}
+
+.desempeno-month-empty {
+  margin: 0;
+}
+
+.desempeno-month-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.desempeno-month-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.desempeno-month-list strong {
+  display: block;
+  font-weight: 650;
+}
+
+.desempeno-month-list li span {
+  color: #717171;
+  font-size: 0.88rem;
+}
+
+.desempeno-month-amount {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.desempeno-month-amount span {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 650;
+  margin-bottom: 0.15rem;
+}
+
+.desempeno-month-amount .is-paid {
+  color: #e11d74;
+}
+
+.desempeno-month-amount .is-upcoming {
+  color: #9d174d;
+}
+
+.desempeno-month-amount strong {
+  font-variant-numeric: tabular-nums;
+}
+
 @media (max-width: 640px) {
   .desempeno-card {
     padding: 1.1rem 0.9rem 1.25rem;

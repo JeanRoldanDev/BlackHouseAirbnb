@@ -104,6 +104,23 @@ function periodTotal(p: PeriodPoint): number {
   return round2(p.pagado + p.proximos);
 }
 
+function transactionsForBar(
+  transacciones: Transaccion[],
+  vista: Vista,
+  selectedKey: string,
+  year: number,
+): Transaccion[] {
+  const month = MONTHS.find((item) => item.key === selectedKey)?.month;
+  return transacciones
+    .filter((row) => {
+      const parts = isoParts(row.fechaInicio);
+      if (!parts) return false;
+      if (vista === "anual") return parts.year === Number(selectedKey);
+      return parts.year === year && parts.month === month;
+    })
+    .sort((a, b) => a.fechaInicio.localeCompare(b.fechaInicio));
+}
+
 function formatAxisUsd(n: number): string {
   if (n >= 1000) {
     const k = n / 1000;
@@ -180,6 +197,10 @@ export function DesempenoPanel({ transacciones, cargas }: Props) {
 
   const selected =
     series.find((p) => p.key === selectedKey) ?? series[series.length - 1]!;
+  const selectedRows = useMemo(
+    () => transactionsForBar(transacciones, vista, selected.key, year),
+    [transacciones, vista, selected.key, year],
+  );
 
   /** Tip ORIGINATES at chart plot bottom-center, then follows mouse.
    *  tip.x/y = viewport anchor at tip bottom-center (CSS translate -50%/-100%). */
@@ -486,6 +507,44 @@ export function DesempenoPanel({ transacciones, cargas }: Props) {
             </div>
           ))}
         </div>
+      </section>
+
+      <section
+        className="desempeno-month-card"
+        aria-labelledby="desempeno-month-title"
+      >
+        <div className="desempeno-month-head">
+          <h2 id="desempeno-month-title">Transacciones de {selected.title}</h2>
+          <span>{selectedRows.length} registros</span>
+        </div>
+        {selectedRows.length === 0 ? (
+          <p className="desempeno-month-empty">
+            No hay transacciones en este periodo.
+          </p>
+        ) : (
+          <ul className="desempeno-month-list">
+            {selectedRows.map((row) => {
+              const paid = isPagado(row, today);
+              return (
+                <li key={row.id}>
+                  <div>
+                    <strong>{row.huesped || "—"}</strong>
+                    <span>
+                      {row.codigoReserva} · {row.fechaInicio}
+                      {row.fechaSalida ? ` – ${row.fechaSalida}` : ""}
+                    </span>
+                  </div>
+                  <div className="desempeno-month-amount">
+                    <span className={paid ? "is-paid" : "is-upcoming"}>
+                      {paid ? "Pagado" : "Próximos"}
+                    </span>
+                    <strong>{formatMoneyUsd(row.valorPagado)}</strong>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </section>
     </div>
   );
