@@ -20,12 +20,20 @@ export type Transaccion = {
   ingresosBrutos: number;
   huesped: string;
   total: number;
+  estado?: string;
 };
 
 export type UploadResult = {
   carga: Carga;
   transacciones: Transaccion[];
   omitidas: number;
+};
+
+export type ProximosUploadResult = {
+  proximos: Transaccion[];
+  omitidas: number;
+  skipped: number;
+  sheetDataRows: number;
 };
 
 async function readError(res: Response): Promise<string> {
@@ -59,11 +67,14 @@ export async function fetchProximos(): Promise<Transaccion[]> {
   return data ?? [];
 }
 
-export async function uploadProximosCSV(file: File): Promise<void> {
+export async function uploadProximosCSV(
+  file: File,
+): Promise<ProximosUploadResult> {
   const body = new FormData();
   body.append("file", file);
   const res = await fetch("/api/proximos", { method: "POST", body });
   if (!res.ok) throw new Error(await readError(res));
+  return (await res.json()) as ProximosUploadResult;
 }
 
 export async function uploadCSV(file: File): Promise<UploadResult> {

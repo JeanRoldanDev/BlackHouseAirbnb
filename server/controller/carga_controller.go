@@ -70,8 +70,10 @@ func (c *CargaController) ListCargas(ctx *gin.Context) {
 }
 
 type proximosResponse struct {
-	Proximos []any `json:"proximos"`
-	Omitidas int   `json:"omitidas"`
+	Proximos      []any `json:"proximos"`
+	Omitidas      int   `json:"omitidas"`
+	Skipped       int   `json:"skipped"`
+	SheetDataRows int   `json:"sheetDataRows"`
 }
 
 // UploadProximos POST /api/proximos — replaces the temporary Próximos table.
@@ -103,8 +105,10 @@ func (c *CargaController) UploadProximos(ctx *gin.Context) {
 		rows[i] = result.Proximos[i]
 	}
 	ctx.JSON(http.StatusCreated, proximosResponse{
-		Proximos: rows,
-		Omitidas: result.Omitidas,
+		Proximos:      rows,
+		Omitidas:      result.Omitidas,
+		Skipped:       result.Skipped,
+		SheetDataRows: result.SheetDataRows,
 	})
 }
 

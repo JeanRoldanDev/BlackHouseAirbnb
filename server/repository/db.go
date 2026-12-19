@@ -31,5 +31,10 @@ func Open(path string) (*gorm.DB, error) {
 	if err := db.Exec(`DROP INDEX IF EXISTS idx_transacciones_codigo_reserva`).Error; err != nil {
 		return nil, fmt.Errorf("quitar índice único viejo: %w", err)
 	}
+	// Próximos is a full-file snapshot: drop the old unique (codigo, type) so
+	// every pending row can be stored (Ajuste + Reserva sharing a code, etc.).
+	if err := db.Exec(`DROP INDEX IF EXISTS idx_proximos_codigo_type`).Error; err != nil {
+		return nil, fmt.Errorf("quitar índice único de próximos: %w", err)
+	}
 	return db, nil
 }
