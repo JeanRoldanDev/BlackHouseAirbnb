@@ -12,6 +12,7 @@ export type InformeRow = {
   gross: number;
   guest: string;
   total: number;
+  estado?: string;
 };
 
 function moneyOrDash(
@@ -65,6 +66,8 @@ export function InformesTable({ rows, formatDay, formatMoney }: Props) {
             <th>Fecha de salida</th>
             <th className="num">Días</th>
             <th>Código de reserva</th>
+            <th>Tipo</th>
+            <th>Estado</th>
             <th>Huésped</th>
             <th className="num">Ingresos brutos</th>
             <th className="num">Tarifa de Airbnb</th>
@@ -85,6 +88,8 @@ export function InformesTable({ rows, formatDay, formatMoney }: Props) {
                 {stayDays(row.date, row.checkoutDate) ?? "—"}
               </td>
               <td>{row.reservationCode}</td>
+              <td>{row.type || "—"}</td>
+              <td>{row.estado?.trim() ? row.estado : "—"}</td>
               <td>{displayGuest(row)}</td>
               <td className="num is-pago">{moneyOrDash(row.gross, formatMoney)}</td>
               <td className="num is-service">

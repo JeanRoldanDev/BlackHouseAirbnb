@@ -52,6 +52,7 @@ function toInforme(row: Transaccion): InformeRow {
     gross: row.ingresosBrutos,
     guest: row.huesped || "—",
     total: row.total,
+    estado: row.estado ?? "",
   };
 }
 
@@ -106,11 +107,20 @@ export default function App() {
 
   async function uploadProximos(file: File) {
     setError(null);
+    setOkMessage(null);
     try {
-      await uploadProximosCSV(file);
+      const result = await uploadProximosCSV(file);
+      const skipped =
+        result.skipped > 0
+          ? ` · ${result.skipped} omitida(s) de ${result.sheetDataRows} en el archivo`
+          : "";
+      setOkMessage(
+        `Próximos actualizados: ${result.proximos.length} transacciones${skipped}`,
+      );
       await refresh();
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Error al subir el archivo";
+      setError(message);
       throw new Error(message);
     }
   }
@@ -194,6 +204,9 @@ export default function App() {
                 </p>
               </div>
             </header>
+
+            {error ? <p className="status error">{error}</p> : null}
+            {okMessage ? <p className="status ok">{okMessage}</p> : null}
 
             <InformesPanel
               rows={proximos.map(toInforme)}

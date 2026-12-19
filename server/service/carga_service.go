@@ -24,8 +24,10 @@ type Result struct {
 
 // ProximosResult is the replacement snapshot stored for the Próximos panel.
 type ProximosResult struct {
-	Proximos []model.Proximo
-	Omitidas int
+	Proximos      []model.Proximo
+	Omitidas      int
+	Skipped       int
+	SheetDataRows int
 }
 
 // CargaService holds the upload rules. Repositories are injected.
@@ -117,6 +119,7 @@ func (s *CargaService) RegistrarCSV(r io.Reader, hoy time.Time) (Result, error) 
 				IngresosBrutos: row.IngresosBrutos,
 				Huesped:        row.Huesped,
 				Total:          row.Total,
+				Estado:         row.Estado,
 			})
 		}
 		saved, err = repos.Transacciones.CreateMany(saved)
@@ -149,28 +152,15 @@ func (s *CargaService) ListTransacciones() ([]model.Transaccion, error) {
 
 // ReemplazarProximos wipes the proximos table and stores this CSV there.
 // It does not create a carga and does not write to transacciones.
-// A second row with the same code and type in the file is skipped.
+// Every successfully parsed sheet row is kept (pending files are a snapshot).
 func (s *CargaService) ReemplazarProximos(r io.Reader) (ProximosResult, error) {
-	rows, err := parser.ParseCSV(r)
+	parsed, err := parser.ParseCSVDetailed(r)
 	if err != nil {
 		return ProximosResult{}, fmt.Errorf("%w: %s", ErrArchivoInvalido, err.Error())
 	}
 
-	seen := map[string]struct{}{}
-	fresh := make([]parser.Row, 0, len(rows))
-	omitted := 0
-	for _, row := range rows {
-		key := codeTypeKey(row.CodigoReserva, row.Type)
-		if _, dup := seen[key]; dup {
-			omitted++
-			continue
-		}
-		seen[key] = struct{}{}
-		fresh = append(fresh, row)
-	}
-
-	saved := make([]model.Proximo, 0, len(fresh))
-	for _, row := range fresh {
+	saved := make([]model.Proximo, 0, len(parsed.Rows))
+	for _, row := range parsed.Rows {
 		saved = append(saved, model.Proximo{
 			CargaID:        0,
 			CodigoReserva:  row.CodigoReserva,
@@ -185,6 +175,7 @@ func (s *CargaService) ReemplazarProximos(r io.Reader) (ProximosResult, error) {
 			IngresosBrutos: row.IngresosBrutos,
 			Huesped:        row.Huesped,
 			Total:          row.Total,
+			Estado:         row.Estado,
 		})
 	}
 
@@ -197,7 +188,12 @@ func (s *CargaService) ReemplazarProximos(r io.Reader) (ProximosResult, error) {
 		if err != nil {
 			return err
 		}
-		result = ProximosResult{Proximos: stored, Omitidas: omitted}
+		result = ProximosResult{
+			Proximos:      stored,
+			Omitidas:      0,
+			Skipped:       parsed.Skipped,
+			SheetDataRows: parsed.SheetDataRows,
+		}
 		return nil
 	})
 	if err != nil {

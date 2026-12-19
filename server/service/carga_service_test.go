@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"math"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -167,8 +168,9 @@ HMC,11/02/2026,Pago de la resolución,Daysa,65
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(first.Proximos) != 2 || first.Omitidas != 1 {
-		t.Fatalf("proximos=%d omitidas=%d, want 2 y 1", len(first.Proximos), first.Omitidas)
+	// Pending snapshot keeps every parsed row (including same code twice).
+	if len(first.Proximos) != 3 || first.Omitidas != 0 {
+		t.Fatalf("proximos=%d omitidas=%d, want 3 y 0", len(first.Proximos), first.Omitidas)
 	}
 	foundResolution := false
 	for _, row := range first.Proximos {
@@ -256,5 +258,35 @@ HMG,12/03/2026,,15.25
 	}
 	if len(paidOut.Proximos) != 1 || math.Abs(paidOut.Proximos[0].ValorPagado-15.25) > 0.001 {
 		t.Fatalf("HMG = %+v, want 15.25 from Paid out", paidOut.Proximos)
+	}
+}
+
+func TestReemplazarProximosPendingFixtureKeepsAllRows(t *testing.T) {
+	svc := newTestService(t)
+	path := filepath.Join("..", "..", "testdata", "airbnb-pending.csv")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := svc.ReemplazarProximos(strings.NewReader(string(raw)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.SheetDataRows != 6 || got.Skipped != 0 || len(got.Proximos) != 6 {
+		t.Fatalf("file=%d skipped=%d db=%d, want 6/0/6", got.SheetDataRows, got.Skipped, len(got.Proximos))
+	}
+	listed, err := svc.ListProximos()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(listed) != 6 {
+		t.Fatalf("list proximos=%d, want 6", len(listed))
+	}
+	types := map[string]int{}
+	for _, row := range listed {
+		types[row.Type]++
+	}
+	if types["reservation"] != 4 || types["Ajuste de resolución"] != 1 || types["Impuestos de ocupación"] != 1 {
+		t.Fatalf("types=%v", types)
 	}
 }

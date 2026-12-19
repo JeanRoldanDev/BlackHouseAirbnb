@@ -26,6 +26,14 @@ type Row struct {
 	Huesped        string
 	Total          float64
 	Type           string
+	Estado         string
+}
+
+// ParseResult includes imported rows plus soft-skipped sheet rows.
+type ParseResult struct {
+	Rows          []Row
+	Skipped       int
+	SheetDataRows int
 }
 
 var reservationHeaders = []string{
@@ -35,7 +43,9 @@ var reservationHeaders = []string{
 }
 
 var startHeaders = []string{
-	"fecha de inicio", "fecha de entrada", "start date", "check-in", "check in",
+	"fecha de llegada", "fecha llegada", "arrival date", "arrival",
+	"fecha de inicio", "fecha de entrada", "fecha entrada",
+	"start date", "check-in", "check in", "fecha", "date",
 }
 
 var endHeaders = []string{
@@ -67,9 +77,24 @@ var totalHeaders = []string{"total", "total pagado", "paid out"}
 
 var kindHeaders = []string{"tipo", "type"}
 
+var statusHeaders = []string{
+	"estado", "status", "estado de la reserva", "reservation status", "booking status",
+}
+
 // ParseCSV reads an Airbnb CBV CSV. The stored total is the host amount
 // (monto) only. Cleaning, pet, and the Airbnb fee stay in their own fields.
 func ParseCSV(r io.Reader) ([]Row, error) {
+	res, err := ParseCSVDetailed(r)
+	if err != nil {
+		return nil, err
+	}
+	return res.Rows, nil
+}
+
+// ParseCSVDetailed is like ParseCSV but reports soft-skipped rows.
+// One bad/summary line does not abort the whole file (that left the UI on
+// stale sample data so Jean saw “faltan transacciones”).
+func ParseCSVDetailed(r io.Reader) (*ParseResult, error) {
 	reader := csv.NewReader(r)
 	reader.FieldsPerRecord = -1
 	reader.LazyQuotes = true
@@ -98,25 +123,24 @@ func ParseCSV(r io.Reader) ([]Row, error) {
 		}
 	}
 	if headerIdx < 0 {
-		return nil, fmt.Errorf("no se reconocieron columnas CBV (código, fecha de inicio, valor pagado o total)")
+		return nil, fmt.Errorf("no se reconocieron columnas CBV (código, fecha de inicio/llegada, valor pagado o total)")
 	}
 
-	var out []Row
+	out := &ParseResult{}
 	for i := headerIdx + 1; i < len(grid); i++ {
 		row := grid[i]
 		if isBlank(row) {
 			continue
 		}
+		out.SheetDataRows++
 		parsed, skip, err := parseRow(row, mapping)
-		if err != nil {
-			return nil, fmt.Errorf("fila %d: %w", i+1, err)
-		}
-		if skip {
+		if err != nil || skip {
+			out.Skipped++
 			continue
 		}
-		out = append(out, parsed)
+		out.Rows = append(out.Rows, parsed)
 	}
-	if len(out) == 0 {
+	if len(out.Rows) == 0 {
 		return nil, fmt.Errorf("no se encontraron reservas en el CSV")
 	}
 	return out, nil
@@ -135,12 +159,13 @@ type colMap struct {
 	gross       int
 	total       int
 	kind        int
+	status      int
 }
 
 func mapHeaders(row []string) (colMap, bool) {
 	m := colMap{
 		reservation: -1, start: -1, end: -1, nights: -1, amount: -1,
-		guest: -1, service: -1, cleaning: -1, pet: -1, gross: -1, total: -1, kind: -1,
+		guest: -1, service: -1, cleaning: -1, pet: -1, gross: -1, total: -1, kind: -1, status: -1,
 	}
 	for i, cell := range row {
 		key := normalizeHeader(cell)
@@ -172,6 +197,8 @@ func mapHeaders(row []string) (colMap, bool) {
 			m.total = i
 		case m.kind < 0 && matchAny(key, kindHeaders):
 			m.kind = i
+		case m.status < 0 && matchAny(key, statusHeaders):
+			m.status = i
 		}
 	}
 	ok := m.reservation >= 0 && m.start >= 0 && (m.amount >= 0 || m.total >= 0)
@@ -205,11 +232,16 @@ func isBlank(row []string) bool {
 }
 
 func transactionType(raw string) string {
+	raw = strings.TrimSpace(raw)
 	switch normalizeHeader(raw) {
-	case "pago de la resolucion", "resolution", "resolucion":
+	case "", "reservacion", "reserva", "reservation", "booking":
+		return model.TypeReservation
+	case "pago de la resolucion", "pago de solucion", "resolution", "resolucion":
 		return model.TypeResolution
 	default:
-		return model.TypeReservation
+		// Keep Airbnb labels (Ajuste de resolución, Impuestos, Cancelación, …)
+		// so they stay distinct under (codigo, type) and show up in Próximos.
+		return raw
 	}
 }
 
@@ -223,15 +255,28 @@ func cell(row []string, idx int) string {
 func parseRow(row []string, m colMap) (Row, bool, error) {
 	code := cell(row, m.reservation)
 	startRaw := cell(row, m.start)
-	if code == "" && startRaw == "" {
+	amountRaw := ""
+	if m.amount >= 0 {
+		amountRaw = cell(row, m.amount)
+	}
+	totalRaw := ""
+	if m.total >= 0 {
+		totalRaw = cell(row, m.total)
+	}
+	if code == "" && startRaw == "" && amountRaw == "" && totalRaw == "" {
 		return Row{}, true, nil
 	}
-	if code == "" || startRaw == "" {
-		return Row{}, false, fmt.Errorf("faltan código de reserva o fecha de inicio")
+	// Soft-skip summary / total lines (no date) instead of aborting the file.
+	if startRaw == "" {
+		return Row{}, true, nil
 	}
 	start, err := parseDate(startRaw)
 	if err != nil {
 		return Row{}, false, fmt.Errorf("fecha de inicio inválida %q", startRaw)
+	}
+	// Occupancy-tax / fee lines often leave confirmation code blank.
+	if code == "" {
+		code = "—"
 	}
 
 	out := Row{
@@ -239,6 +284,7 @@ func parseRow(row []string, m colMap) (Row, bool, error) {
 		FechaInicio:   start.Format("2006-01-02"),
 		Huesped:       cell(row, m.guest),
 		Type:          transactionType(cell(row, m.kind)),
+		Estado:        cell(row, m.status),
 	}
 	if m.end >= 0 && cell(row, m.end) != "" {
 		end, err := parseDate(cell(row, m.end))
@@ -259,13 +305,9 @@ func parseRow(row []string, m colMap) (Row, bool, error) {
 		}
 	}
 	// Amount wins when it has a value. An empty Amount falls back to Total
-	// or Paid out so a blank host-amount cell does not become zero.
-	amountRaw := ""
-	if m.amount >= 0 {
-		amountRaw = cell(row, m.amount)
-	}
-	if amountRaw == "" && m.total >= 0 {
-		amountRaw = cell(row, m.total)
+	// or Paid out so a blank host-amount cell does not drop the row.
+	if amountRaw == "" {
+		amountRaw = totalRaw
 	}
 	if amountRaw != "" {
 		out.ValorPagado, err = parseAmount(amountRaw)

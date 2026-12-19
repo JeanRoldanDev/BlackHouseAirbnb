@@ -22,6 +22,7 @@ type Transaccion struct {
 	IngresosBrutos float64 `gorm:"column:ingresos_brutos" json:"ingresosBrutos"`
 	Huesped        string  `gorm:"column:huesped" json:"huesped"`
 	Total          float64 `gorm:"column:total" json:"total"`
+	Estado         string  `gorm:"column:estado;not null;default:''" json:"estado"`
 }
 
 func (Transaccion) TableName() string { return "transacciones" }
