@@ -31,6 +31,12 @@ function serviceFeeLabel(
   return `-${formatMoney(Math.abs(value))}`;
 }
 
+function displayType(type: string): string {
+  if (type === "reservation") return "Reserva";
+  if (type === "resolution") return "Pago de la resolución";
+  return type || "—";
+}
+
 function displayGuest(row: InformeRow): string {
   if (row.type !== "resolution") return row.guest;
   return `${row.guest} (pago de solución)`;
@@ -88,7 +94,7 @@ export function InformesTable({ rows, formatDay, formatMoney }: Props) {
                 {stayDays(row.date, row.checkoutDate) ?? "—"}
               </td>
               <td>{row.reservationCode}</td>
-              <td>{row.type || "—"}</td>
+              <td>{displayType(row.type)}</td>
               <td>{row.estado?.trim() ? row.estado : "—"}</td>
               <td>{displayGuest(row)}</td>
               <td className="num is-pago">{moneyOrDash(row.gross, formatMoney)}</td>
